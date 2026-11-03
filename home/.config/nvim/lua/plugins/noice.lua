@@ -45,8 +45,7 @@ return {
     },
   },
   keys = {
-    { "<leader>sn", function() require("noice").cmd("pick") end, desc = "Noice: Notification Picker" },
-    { "<leader>sna", function() require("noice").cmd("all") end, desc = "Noice: All Messages" },
-    { "<leader>n", function() require("noice").cmd("pick") end, desc = "Noice: Notifications" },
+    { "<leader>sn",  function() require("noice").cmd("pick") end, desc = "Noice: Notification Picker" },
+    { "<leader>sna", function() require("noice").cmd("all") end,  desc = "Noice: All Messages" },
   },
 }
