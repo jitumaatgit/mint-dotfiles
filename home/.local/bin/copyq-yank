@@ -1,0 +1,9 @@
+#!/bin/sh
+# nvim clipboard provider helper: store the text (stdin) in CopyQ's history and
+# on the system clipboard. `copyq copy -` alone does not create a history item,
+# because CopyQ ignores clipboard changes it makes itself.
+# The `x` sentinel keeps trailing newlines that $(...) would otherwise strip.
+t=$(cat; printf x)
+t=${t%x}
+printf %s "$t" | copyq add -
+printf %s "$t" | copyq copy -
