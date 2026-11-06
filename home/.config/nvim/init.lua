@@ -32,8 +32,9 @@ require("custom.daily-related-link").setup()
 -- Go to today's daily note (`<leader>nD`, or the system-wide nvim-daily-note)
 -- and catch tasks and log entries into it on the way in (`<leader>nA`).
 require("custom.daily-note").setup()
--- Keep today's "## Notes made today" section current whenever a note is written
--- (`:NotesMadeToday` rebuilds it by hand for any date)
+-- Keep today's "## Notes created today" and "## Notes modified today" sections
+-- current whenever a note is written (`:NotesMadeToday` rebuilds them by hand
+-- for any date)
 require("custom.notes-made-today").setup()
 -- Capture a tangent into today's `## Tangent Parking Lot` without leaving the
 -- note you are in (`<leader>nT`, or the system-wide nvim-tangent-capture).
@@ -60,10 +61,20 @@ vim.g.firenvim_config = {
   },
 }
 
--- Clipboard provider: CopyQ
+-- Clipboard provider: CopyQ. `copyq-yank` (~/.local/bin) feeds the text to
+-- `copyq add -` as well as `copyq copy -`, because `copy` alone only sets the
+-- system clipboard (CopyQ ignores clipboard changes it makes itself) and yanks
+-- never reached its history.
+local copyq_copy = "copyq-yank"
+
+-- Yanks must actually reach the "+ register for the provider to run. Keep
+-- LazyVim's SSH guard: over SSH this nvim is on the remote host, where copyq
+-- does not exist, so leave the clipboard untouched there.
+vim.opt.clipboard = vim.env.SSH_CONNECTION and "" or "unnamedplus"
+
 vim.g.clipboard = {
   name = "copyq",
-  copy = { ["+"] = "copyq copy -", ["*"] = "copyq copy -" },
+  copy = { ["+"] = copyq_copy, ["*"] = copyq_copy },
   paste = { ["+"] = "copyq clipboard", ["*"] = "copyq clipboard" },
   cache_enabled = 0,
 }

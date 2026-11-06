@@ -1,5 +1,5 @@
--- :NotesMadeToday — rebuild the "## Notes made today" section of a daily note,
--- then open it.
+-- :NotesMadeToday — rebuild the "## Notes created today" and
+-- "## Notes modified today" sections of a daily note, then open it.
 --
 -- Thin wrapper over notes/scripts/notes_made_today.py. The script owns detection,
 -- ordering and idempotency; this only resolves the target date and surfaces the
@@ -10,11 +10,11 @@ local SCRIPT = "~/notes/scripts/notes_made_today.py"
 local DAILY_NOTES = "/docs/30-dailynotes/"
 
 local function notify(msg)
-  vim.notify(msg, vim.log.levels.INFO, { title = "Notes made today" })
+  vim.notify(msg, vim.log.levels.INFO, { title = "Notes today" })
 end
 
 local function notify_err(msg)
-  vim.notify(msg, vim.log.levels.ERROR, { title = "Notes made today" })
+  vim.notify(msg, vim.log.levels.ERROR, { title = "Notes today" })
 end
 
 --- Date to operate on: argument if given, else the date of the current buffer when that
@@ -82,7 +82,7 @@ function M.run(opts)
     return
   end
 
-  notify(out ~= "" and out or ("no notes made on " .. date))
+  notify(out ~= "" and out or ("nothing created or modified on " .. date))
   vim.cmd("edit " .. vim.fn.fnameescape(daily_note_path(date)))
 end
 
@@ -95,7 +95,7 @@ function M.setup()
   vim.api.nvim_create_autocmd("BufWritePost", {
     group = group,
     pattern = "*.md",
-    desc = "Rebuild today's Notes made today section when a note is written",
+    desc = "Rebuild today's created/modified note sections when a note is written",
     callback = function(ev)
       local name = vim.api.nvim_buf_get_name(ev.buf)
       if name:find(DAILY_NOTES, 1, true) then
@@ -121,10 +121,10 @@ end
 -- sensible completion for a YYYY-MM-DD that must match a real note.
 vim.api.nvim_create_user_command("NotesMadeToday", function(args)
   M.run({ args = args.args })
-end, { nargs = "?", complete = "file", desc = "Rebuild the Notes made today section" })
+end, { nargs = "?", complete = "file", desc = "Rebuild the created/modified note sections" })
 
 vim.api.nvim_create_user_command("NotesMadeTodayPreview", function(args)
   M.run({ args = args.args, preview = true })
-end, { nargs = "?", complete = "file", desc = "Preview notes made today (dry run)" })
+end, { nargs = "?", complete = "file", desc = "Preview today's created/modified sections (dry run)" })
 
 return M

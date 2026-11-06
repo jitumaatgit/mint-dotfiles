@@ -72,7 +72,7 @@ local function daily_note()
     "",                                                           -- 14
     "## Notepad",                                                 -- 15
     "",                                                           -- 16
-    "## Notes made today",                                        -- 17
+    "## Notes created today",                                     -- 17
     "",                                                           -- 18
     "## Log",                                                     -- 19
     "**Days Sober:**",                                            -- 20
