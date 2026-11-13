@@ -244,4 +244,21 @@ else
   echo "⏭  OMP bash service hook not deployed (or bun missing); skipping"
 fi
 
+# Plugin patches live inside the lazy.nvim checkouts, so a clone without those
+# plugins cannot be checked (same conditional shape as copyq/Chicago95 above).
+# --check is a pure read: it exits 1 when a patch is missing — e.g. after
+# `apply.sh --clean` followed by a manual `:Lazy update` — or when upstream
+# fixed the bug and the patch entry should be retired. Without this gate that
+# drift is silent until noice/nvim-notify/obsidian crash again.
+LAZY_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy"
+if [ -d "$LAZY_ROOT/noice.nvim" ]; then
+  echo "🧪 Checking nvim plugin patches"
+  if ! "$REPO_ROOT/patches/nvim-plugin-patches/apply.sh" --check; then
+    echo "🚫 nvim plugin patches not applied; run patches/nvim-plugin-patches/apply.sh"
+    exit 1
+  fi
+else
+  echo "⏭  lazy.nvim plugins not installed; skipping nvim plugin patch check"
+fi
+
 echo "✅ Smoke test passed"

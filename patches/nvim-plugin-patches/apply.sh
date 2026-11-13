@@ -12,7 +12,7 @@
 #   UPSTREAM-FIXED  marker absent and patch no longer applies   -> drop the patch
 #                   entry (if the upstream fix is equivalent) or regenerate it
 #
-# Usage:  patches/nvim-plugin-patches/apply.sh [--check|--clean] [names...]
+# Usage:  patches/nvim-plugin-patches/apply.sh [--check|--clean|--update] [names...]
 #   --check   report state only; exit 1 on any drift (UNPATCHED or UPSTREAM-FIXED)
 #   --clean   discard the patches so lazy.nvim can update; this is the
 #             pre-`:Lazy update` step, run `apply.sh` again afterwards
