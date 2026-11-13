@@ -166,32 +166,32 @@ return {
         desc = "[P]Snacks picker buffers",
       },
       -- Keybindings from fzf-lua migration
-      { "<leader>,", "<cmd>lua Snacks.picker.buffers({ sort_lastused = true })<cr>", desc = "Switch Buffer" },
-      { "<leader>:", "<cmd>lua Snacks.picker.cmd_history()<cr>", desc = "Command History" },
+      { "<leader>,",  "<cmd>lua Snacks.picker.buffers({ sort_lastused = true })<cr>", desc = "Switch Buffer" },
+      { "<leader>:",  "<cmd>lua Snacks.picker.cmd_history()<cr>",                     desc = "Command History" },
       { "<leader>fb", "<cmd>lua Snacks.picker.buffers({ sort_lastused = true })<cr>", desc = "Buffers" },
-      { "<leader>fB", "<cmd>lua Snacks.picker.buffers()<cr>", desc = "Buffers (all)" },
+      { "<leader>fB", "<cmd>lua Snacks.picker.buffers()<cr>",                         desc = "Buffers (all)" },
       {
         "<leader>fc",
         '<cmd>lua Snacks.picker.files({ cwd = vim.fn.stdpath("config") })<cr>',
         desc = "Find Config File",
       },
-      { "<leader>ff", "<cmd>lua Snacks.picker.files()<cr>", desc = "Find Files (Root Dir)" },
-      { "<leader>fF", "<cmd>lua Snacks.picker.files({ cwd = vim.uv.cwd() })<cr>", desc = "Find Files (cwd)" },
-      { "<leader>fg", "<cmd>lua Snacks.picker.git_files()<cr>", desc = "Find Files (git-files)" },
-      { "<leader>fr", "<cmd>lua Snacks.picker.recent()<cr>", desc = "Recent" },
+      { "<leader>ff", "<cmd>lua Snacks.picker.files()<cr>",                        desc = "Find Files (Root Dir)" },
+      { "<leader>fF", "<cmd>lua Snacks.picker.files({ cwd = vim.uv.cwd() })<cr>",  desc = "Find Files (cwd)" },
+      { "<leader>fg", "<cmd>lua Snacks.picker.git_files()<cr>",                    desc = "Find Files (git-files)" },
+      { "<leader>fr", "<cmd>lua Snacks.picker.recent()<cr>",                       desc = "Recent" },
       { "<leader>fR", "<cmd>lua Snacks.picker.recent({ cwd = vim.uv.cwd() })<cr>", desc = "Recent (cwd)" },
-      { "<leader>gd", "<cmd>lua Snacks.picker.git_diff()<cr>", desc = "Git Diff (hunks)" },
-      { "<leader>gs", "<cmd>lua Snacks.picker.git_status()<cr>", desc = "Status" },
-      { "<leader>gS", "<cmd>lua Snacks.picker.git_stash()<cr>", desc = "Git Stash" },
-      { '<leader>s"', "<cmd>lua Snacks.picker.registers()<cr>", desc = "Registers" },
-      { "<leader>s/", "<cmd>lua Snacks.picker.search_history()<cr>", desc = "Search History" },
-      { "<leader>sa", "<cmd>lua Snacks.picker.autocmds()<cr>", desc = "Auto Commands" },
-      { "<leader>sb", "<cmd>lua Snacks.picker.lines()<cr>", desc = "Buffer Lines" },
-      { "<leader>sc", "<cmd>lua Snacks.picker.cmd_history()<cr>", desc = "Command History" },
-      { "<leader>sC", "<cmd>lua Snacks.picker.commands()<cr>", desc = "Commands" },
-      { "<leader>sd", "<cmd>lua Snacks.picker.diagnostics()<cr>", desc = "Diagnostics" },
-      { "<leader>sD", "<cmd>lua Snacks.picker.diagnostics({ bufnr = 0 })<cr>", desc = "Buffer Diagnostics" },
-      { "<leader>sG", "<cmd>lua Snacks.picker.grep({ cwd = vim.uv.cwd() })<cr>", desc = "Grep (cwd)" },
+      { "<leader>gd", "<cmd>lua Snacks.picker.git_diff()<cr>",                     desc = "Git Diff (hunks)" },
+      { "<leader>gs", "<cmd>lua Snacks.picker.git_status()<cr>",                   desc = "Status" },
+      { "<leader>gS", "<cmd>lua Snacks.picker.git_stash()<cr>",                    desc = "Git Stash" },
+      { '<leader>s"', "<cmd>lua Snacks.picker.registers()<cr>",                    desc = "Registers" },
+      { "<leader>s/", "<cmd>lua Snacks.picker.search_history()<cr>",               desc = "Search History" },
+      { "<leader>sa", "<cmd>lua Snacks.picker.autocmds()<cr>",                     desc = "Auto Commands" },
+      { "<leader>sb", "<cmd>lua Snacks.picker.lines()<cr>",                        desc = "Buffer Lines" },
+      { "<leader>sc", "<cmd>lua Snacks.picker.cmd_history()<cr>",                  desc = "Command History" },
+      { "<leader>sC", "<cmd>lua Snacks.picker.commands()<cr>",                     desc = "Commands" },
+      { "<leader>sd", "<cmd>lua Snacks.picker.diagnostics()<cr>",                  desc = "Diagnostics" },
+      { "<leader>sD", "<cmd>lua Snacks.picker.diagnostics({ bufnr = 0 })<cr>",     desc = "Buffer Diagnostics" },
+      { "<leader>sG", "<cmd>lua Snacks.picker.grep({ cwd = vim.uv.cwd() })<cr>",   desc = "Grep (cwd)" },
       {
         "<leader>sX",
         function()
@@ -199,18 +199,18 @@ return {
         end,
         desc = "Grep (exclude archives)",
       },
-      { "<leader>sh", "<cmd>lua Snacks.picker.help()<cr>", desc = "Help Pages" },
-      { "<leader>sH", "<cmd>lua Snacks.picker.highlights()<cr>", desc = "Search Highlight Groups" },
-      { "<leader>sj", "<cmd>lua Snacks.picker.jumps()<cr>", desc = "Jumplist" },
-      { "<leader>sk", "<cmd>lua Snacks.picker.keymaps()<cr>", desc = "Key Maps" },
-      { "<leader>sl", "<cmd>lua Snacks.picker.loclist()<cr>", desc = "Location List" },
-      { "<leader>sM", "<cmd>lua Snacks.picker.man()<cr>", desc = "Man Pages" },
-      { "<leader>sm", "<cmd>lua Snacks.picker.marks()<cr>", desc = "Jump to Mark" },
-      { "<leader>sR", "<cmd>lua Snacks.picker.resume()<cr>", desc = "Resume" },
-      { "<leader>sq", "<cmd>lua Snacks.picker.qflist()<cr>", desc = "Quickfix List" },
-      { "<leader>sw", "<cmd>lua Snacks.picker.grep_cword()<cr>", desc = "Word (Root Dir)" },
+      { "<leader>sh", "<cmd>lua Snacks.picker.help()<cr>",                             desc = "Help Pages" },
+      { "<leader>sH", "<cmd>lua Snacks.picker.highlights()<cr>",                       desc = "Search Highlight Groups" },
+      { "<leader>sj", "<cmd>lua Snacks.picker.jumps()<cr>",                            desc = "Jumplist" },
+      { "<leader>sk", "<cmd>lua Snacks.picker.keymaps()<cr>",                          desc = "Key Maps" },
+      { "<leader>sl", "<cmd>lua Snacks.picker.loclist()<cr>",                          desc = "Location List" },
+      { "<leader>sM", "<cmd>lua Snacks.picker.man()<cr>",                              desc = "Man Pages" },
+      { "<leader>sm", "<cmd>lua Snacks.picker.marks()<cr>",                            desc = "Jump to Mark" },
+      { "<leader>sR", "<cmd>lua Snacks.picker.resume()<cr>",                           desc = "Resume" },
+      { "<leader>sq", "<cmd>lua Snacks.picker.qflist()<cr>",                           desc = "Quickfix List" },
+      { "<leader>sw", "<cmd>lua Snacks.picker.grep_cword()<cr>",                       desc = "Word (Root Dir)" },
       { "<leader>sW", "<cmd>lua Snacks.picker.grep_cword({ cwd = vim.uv.cwd() })<cr>", desc = "Word (cwd)" },
-      { "<leader>sw", "<cmd>lua Snacks.picker.grep_visual()<cr>", mode = "x", desc = "Selection (Root Dir)" },
+      { "<leader>sw", "<cmd>lua Snacks.picker.grep_visual()<cr>",                      mode = "x",                      desc = "Selection (Root Dir)" },
       {
         "<leader>sW",
         "<cmd>lua Snacks.picker.grep_visual({ cwd = vim.uv.cwd() })<cr>",
@@ -218,26 +218,14 @@ return {
         desc = "Selection (cwd)",
       },
       { "<leader>uC", "<cmd>lua Snacks.picker.colorschemes()<cr>", desc = "Colorscheme with Preview" },
-      {
-        "<leader>ss",
-        function()
-          Snacks.picker.lsp_symbols({
-            filter = function(item)
-              return item.kind ~= "Comment" and item.kind ~= "String"
-            end,
-          })
-        end,
-        desc = "Goto Symbol",
-      },
+      -- snacks' `filter` option is a per-filetype symbol-kind allow-list (a
+      -- table), not a predicate: see `snacks.picker.lsp.symbols.Config`. The
+      -- lsp_symbols source config already ships kind lists that exclude
+      -- Comment/String, so pass nothing and let the source defaults apply.
+      { "<leader>ss", "<cmd>lua Snacks.picker.lsp_symbols()<cr>",  desc = "Goto Symbol" },
       {
         "<leader>sS",
-        function()
-          Snacks.picker.lsp_symbols_workspace({
-            filter = function(item)
-              return item.kind ~= "Comment" and item.kind ~= "String"
-            end,
-          })
-        end,
+        "<cmd>lua Snacks.picker.lsp_workspace_symbols()<cr>",
         desc = "Goto Symbol (Workspace)",
       },
     },
@@ -261,7 +249,7 @@ return {
               { win = "input", height = 1, border = "bottom" },
               {
                 box = "horizontal",
-                { win = "list", border = "none" },
+                { win = "list",    border = "none" },
                 { win = "preview", title = "{preview}", width = 0.5, border = "left" },
               },
             },
@@ -277,9 +265,9 @@ return {
               border = "rounded",
               title = "{title} {live} {flags}",
               title_pos = "center",
-              { win = "input", height = 1, border = "bottom" },
-              { win = "list", border = "none" },
-              { win = "preview", title = "{preview}", height = 0.4, border = "top" },
+              { win = "input",   height = 1,          border = "bottom" },
+              { win = "list",    border = "none" },
+              { win = "preview", title = "{preview}", height = 0.4,     border = "top" },
             },
           },
         },
