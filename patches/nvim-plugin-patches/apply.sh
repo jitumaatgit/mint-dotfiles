@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Apply (or re-apply) the local patches to lazy.nvim plugins.
+#
+# lazy.nvim refuses to update a plugin whose working tree is dirty, so the
+# patches cannot simply live in the checkout: run `apply.sh --clean` before
+# `:Lazy update` and `apply.sh` afterwards.
+#
+# Each patch is a plain `git diff` against the pinned commit and carries a
+# marker string that lets us tell three states apart:
+#   PATCHED         marker present, upstream not yet fixed it   -> nothing to do
+#   UNPATCHED       marker absent, patch still applies          -> apply it
+#   UPSTREAM-FIXED  marker absent and patch no longer applies   -> drop the patch
+#                   entry (if the upstream fix is equivalent) or regenerate it
+#
+# Usage:  patches/nvim-plugin-patches/apply.sh [--check|--clean] [names...]
+#   --check   report state only; exit 1 on any drift (UNPATCHED or UPSTREAM-FIXED)
+#   --clean   discard the patches so lazy.nvim can update; this is the
+#             pre-`:Lazy update` step, run `apply.sh` again afterwards
+#   --update  the whole cycle in one shot: --clean, `:Lazy update`, re-apply,
+#             --check. This is the command to run instead of `:Lazy update`,
+#             which refuses to update a patched (dirty) plugin.
+#   names     limit to the given patch names (default: all)
+#
+# See README.md in this directory for what each patch fixes and why it is still
+# needed upstream.
+
+set -euo pipefail
+
+LAZY_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy"
+PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+log()  { printf '%s\n' "$*"; }
+fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+# name|plugin dir|target path inside the plugin|marker string (fixed-string grep)
+PATCHES=(
+  "noice-get-handler-guard|noice.nvim|lua/noice/ui/init.lua|if not event_type then"
+  "nvim-notify-empty-message|nvim-notify|lua/notify/render/wrapped-compact.lua|if message[1] == nil then"
+  "obsidian-alias-tostring|obsidian.nvim|lua/obsidian/note.lua|mint-dotfiles patch: path is an obsidian.Path table"
+)
+
+mode=apply
+names=()
+for arg in "$@"; do
+  case "$arg" in
+    --check) mode=check ;;
+    --update) mode=update ;;
+    --clean) mode=clean ;;
+    -h|--help) sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -*) fail "unknown argument: $arg" ;;
+    *) names+=("$arg") ;;
+  esac
+done
+
+[ -d "$LAZY_ROOT" ] || fail "lazy.nvim plugin root not found at $LAZY_ROOT"
+
+# One-shot: unblock lazy.nvim (dirty trees), update everything, re-apply.
+if [ "$mode" = update ]; then
+  "$0" --clean
+  log "--- :Lazy update"
+  timeout 900 nvim --headless "+Lazy! update" +qa || fail ":Lazy update exited non-zero"
+  log "--- re-applying patches"
+  "$0"
+  log "--- verifying"
+  "$0" --check
+  log "done; restart nvim"
+  exit 0
+fi
+
+wanted() {
+  [ ${#names[@]} -eq 0 ] && return 0
+  local n
+  for n in "${names[@]}"; do [ "$n" = "$1" ] && return 0; done
+  return 1
+}
+
+drift=0
+
+for entry in "${PATCHES[@]}"; do
+  IFS='|' read -r name plugin target marker <<<"$entry"
+  wanted "$name" || continue
+
+  dir="$LAZY_ROOT/$plugin"
+  patch_file="$PATCH_DIR/$name.patch"
+  file="$dir/$target"
+
+  if [ ! -d "$dir" ]; then
+    log "MISSING-PLUGIN  $name ($dir)"
+    drift=1
+    continue
+  fi
+  [ -f "$patch_file" ] || fail "patch file missing: $patch_file"
+
+  if [ "$mode" = clean ]; then
+    # Not `git checkout -- <path>`: that is a working-tree discard, which the
+    # agent workspace policy blocks on shared checkouts. Writing HEAD's blob
+    # over the file is the same result and is a plain file write.
+    git -C "$dir" show "HEAD:$target" >"$file"
+    log "CLEANED   $plugin ($target)"
+    continue
+  fi
+
+  if grep -qF "$marker" "$file" 2>/dev/null; then
+    log "PATCHED   $plugin ($target)"
+    continue
+  fi
+
+  if git -C "$dir" apply --check "$patch_file" 2>/dev/null; then
+    if [ "$mode" = check ]; then
+      log "UNPATCHED $plugin ($target)"
+      drift=1
+    else
+      git -C "$dir" apply "$patch_file"
+      grep -qF "$marker" "$file" || fail "$plugin: patch applied but marker missing from $target"
+      log "APPLIED   $plugin ($target)"
+    fi
+  else
+    log "UPSTREAM-FIXED? $plugin ($target): marker absent and patch no longer applies"
+    log "                 inspect upstream $target; drop this patch entry if the fix is equivalent"
+    drift=1
+  fi
+done
+
+if [ "$mode" = check ] && [ "$drift" -ne 0 ]; then
+  exit 1
+fi

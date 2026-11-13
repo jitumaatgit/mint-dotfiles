@@ -109,3 +109,7 @@ Upstream apt `noble` branch (Mint 22.3=Ubuntu 24.04), key verified. Rootless onl
 - `DOCKER_HOST` exported in `home/.zshrc` from `XDG_RUNTIME_DIR` → while set, `docker context use` no longer changes target daemon.
 - Boot start = linger, not enable: `systemctl --user enable docker` + `Linger=yes`. Unit alone starts only at login.
 - setuptool refuses without `XDG_RUNTIME_DIR` once systemd detected → non-login shell needs `XDG_RUNTIME_DIR=/run/user/1001 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus dockerd-rootless-setuptool.sh install`.
+
+### nvim plugin patches (2026-11-13)
+Hand edits inside `~/.local/share/nvim/lazy/<plugin>` make lazy.nvim refuse to update that plugin ("You have local changes … Please remove them to update"). Never edit a lazy checkout in place: store the diff in `patches/nvim-plugin-patches/*.patch` and run `patches/nvim-plugin-patches/apply.sh --update` (clean → `:Lazy update` → re-apply → verify) instead of `:Lazy update`. `apply.sh --check` reports PATCHED / UNPATCHED / UPSTREAM-FIXED? per patch and gates on drift; `patches/nvim-plugin-patches/README.md` records why each patch exists and why it is still needed upstream (patch markers must be unique in the target file — `tostring(path)` appears 3× in obsidian's `note.lua`).
+- `version = "*"` in a plugin spec resolves to the newest **release tag**, not the branch: obsidian.nvim's tag v3.9.0 (2024-07) is older than `origin/main`, so `:Lazy update` silently downgraded it. Use `version = false` to track the branch.

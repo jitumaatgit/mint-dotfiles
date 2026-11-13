@@ -1,6 +1,9 @@
 return {
   "epwalsh/obsidian.nvim",
-  version = "*",
+  -- `version = "*"` resolves to the newest release tag: v3.9.0 (2024-07-11),
+  -- while main carries years of fixes that were installed here. With `"*"`,
+  -- every `:Lazy update` silently DOWNGRADED main -> v3.9.0. Track main.
+  version = false,
   lazy = true,
   ft = "markdown",
   dependencies = {

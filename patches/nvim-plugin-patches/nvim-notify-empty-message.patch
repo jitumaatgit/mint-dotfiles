@@ -1,0 +1,17 @@
+diff --git a/lua/notify/render/wrapped-compact.lua b/lua/notify/render/wrapped-compact.lua
+index 7ce60ea..2f762d6 100644
+--- a/lua/notify/render/wrapped-compact.lua
++++ b/lua/notify/render/wrapped-compact.lua
+@@ -57,7 +57,11 @@ return function(bufnr, notif, highlights, config)
+     table.insert(message, 1, prefix)
+   end
+ 
+-  message[1] = " " .. message[1]
++  if message[1] == nil then
++    message[1] = " "
++  else
++    message[1] = " " .. message[1]
++  end
+   vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, message)
+ 
+   if has_valid_manual_title then
