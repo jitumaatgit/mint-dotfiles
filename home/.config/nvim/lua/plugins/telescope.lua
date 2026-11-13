@@ -9,7 +9,12 @@ return {
   dependencies = {
     "nvim-lua/plenary.nvim",
   },
-  -- No keys defined - telescope is only loaded when obsidian/my module calls it
+
+  -- LazyVim's editor.aerial extra maps <leader>ss to `<cmd>Telescope aerial<cr>`.
+  -- Unset it here (user specs import after extras) so snacks' lsp_symbols wins.
+  keys = {
+    { "<leader>ss", false },
+  },
   opts = {
     defaults = {
       -- layout_strategy = "ivy", -- wasnt working with kanban.nvim
