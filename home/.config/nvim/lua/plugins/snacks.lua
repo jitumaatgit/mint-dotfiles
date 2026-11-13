@@ -1,3 +1,58 @@
+-- Symbol picker plumbing, shared by <leader>ss / <leader>sS.
+--
+-- Snacks' symbol pickers are LSP-only, so a buffer without a server (markdown
+-- before marksman attaches, a filetype no LSP handles, a file outside any
+-- root) opens an empty picker. Aerial, which these replaced, fell back to
+-- treesitter/markdown backends and still listed markdown headings.
+local function has_lsp(bufnr, method)
+  return vim.iter(vim.lsp.get_clients({ bufnr = bufnr })):any(function(client)
+    return client:supports_method(method)
+  end)
+end
+
+-- Markdown headings, shaped like snacks' own `lsp_symbol` items so the list
+-- renders and jumps exactly like the LSP picker.
+local function heading_items(bufnr)
+  local items = {}
+  for row, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
+    local hashes, title = line:match("^(#+)%s+(.+)$")
+    if hashes then
+      items[#items + 1] = {
+        idx = #items + 1,
+        name = title,
+        text = title,
+        kind = "String",
+        pos = { row, #hashes + 2 },
+      }
+    end
+  end
+  return items
+end
+
+---@param workspace boolean true for the workspace variant
+local function pick_symbols(workspace)
+  local bufnr = vim.api.nvim_get_current_buf()
+  local method = workspace and "workspace/symbol" or "textDocument/documentSymbol"
+  if has_lsp(bufnr, method) then
+    if workspace then
+      Snacks.picker.lsp_workspace_symbols()
+    else
+      Snacks.picker.lsp_symbols()
+    end
+    return
+  end
+  if vim.bo[bufnr].filetype == "markdown" then
+    Snacks.picker.pick({
+      source = "headings",
+      title = "Headings",
+      items = heading_items(bufnr),
+      format = "lsp_symbol",
+    })
+  else
+    Snacks.picker.treesitter()
+  end
+end
+
 return {
   {
     "folke/snacks.nvim",
@@ -222,12 +277,9 @@ return {
       -- table), not a predicate: see `snacks.picker.lsp.symbols.Config`. The
       -- lsp_symbols source config already ships kind lists that exclude
       -- Comment/String, so pass nothing and let the source defaults apply.
-      { "<leader>ss", "<cmd>lua Snacks.picker.lsp_symbols()<cr>",  desc = "Goto Symbol" },
-      {
-        "<leader>sS",
-        "<cmd>lua Snacks.picker.lsp_workspace_symbols()<cr>",
-        desc = "Goto Symbol (Workspace)",
-      },
+      -- The LSP/treesitter/headings fallback lives in `pick_symbols` above.
+      { "<leader>ss", function() pick_symbols(false) end,          desc = "Goto Symbol" },
+      { "<leader>sS", function() pick_symbols(true) end,           desc = "Goto Symbol (Workspace)" },
     },
     opts = {
       picker = {
