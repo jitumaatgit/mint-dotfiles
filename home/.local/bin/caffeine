@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """caffeine - stop the Cinnamon session going idle (lock and blank), like macOS's.
 
 WHY THIS EXISTS
@@ -12,6 +12,14 @@ The screensaver's own org.freedesktop.ScreenSaver interface also advertises
 Inhibit/UnInhibit, but a cookie from it registers no inhibitor anywhere:
 holding one leaves `systemd-inhibit --list` and logind's ListInhibitors
 unchanged. It does not stop the idle lock, so this script does not use it.
+
+WHY THE SHEBANG NAMES /usr/bin/python3
+--------------------------------------
+PyGObject (`gi`) is an apt package in /usr/lib/python3/dist-packages and has no
+PyPI wheel; a venv without --system-site-packages cannot see it. ~/.zshrc puts
+the jobsparser-fork venv first on PATH (omp's debugpy adapter runs `python`), so
+`#!/usr/bin/env python3` picked a python3 that could not import `gi`. Naming the
+system interpreter keeps this script working whatever PATH resolves to.
 
 WHY THERE IS A HOLDER PROCESS
 -----------------------------
