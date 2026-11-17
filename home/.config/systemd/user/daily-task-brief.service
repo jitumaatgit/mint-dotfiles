@@ -1,0 +1,13 @@
+[Unit]
+Description=Render the deterministic daily task brief from the notes vault
+Documentation=file:///home/mint/notes/docs/00-projects/daily-task-brief-plan.md
+# No network ordering: the local toast must fire while the laptop is offline.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/notes/scripts/daily_task_brief.py --min-gap 15
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=60
+# Exit 3 means "degraded but the brief still rendered" - not a failed unit.
+SuccessExitStatus=3

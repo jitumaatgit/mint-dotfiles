@@ -1,0 +1,14 @@
+[Unit]
+Description=Daily task brief every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+# Spread the wakeup; a task brief does not need second-level precision.
+RandomizedDelaySec=60s
+# Catch up after the machine was asleep or powered off.
+Persistent=true
+Unit=daily-task-brief.service
+
+[Install]
+WantedBy=timers.target
