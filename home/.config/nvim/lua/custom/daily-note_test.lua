@@ -56,31 +56,31 @@ end
 -- and a `## Log` section holding stamped lines.
 local function daily_note()
   return {
-    "# 2026-10-08 Thursday",                                      -- 1
-    "## Summary",                                                 -- 2
-    "",                                                           -- 3
-    "## Journal",                                                 -- 4
-    "",                                                           -- 5
-    "### To-Do",                                                  -- 6
-    "#### Top 3 Most Important Goals Today",                      -- 7
-    "> _If I only accomplish one thing today, what should it be?_", -- 8
-    "-",                                                          -- 9
-    "#### time blocking",                                         -- 10
+    "# 2026-10-08 Thursday",                                            -- 1
+    "## Summary",                                                       -- 2
+    "",                                                                 -- 3
+    "## Journal",                                                       -- 4
+    "",                                                                 -- 5
+    "### To-Do",                                                        -- 6
+    "#### Top 3 Most Important Goals Today",                            -- 7
+    "> _If I only accomplish one thing today, what should it be?_",     -- 8
+    "-",                                                                -- 9
+    "#### time blocking",                                               -- 10
     "- **Time Blocking:** Dedicate specific hours to specific domains", -- 11
-    "#### Tasks",                                                 -- 12
-    "- [x] have omp deindex omp session transcripts from hister.", -- 13
-    "",                                                           -- 14
-    "## Notepad",                                                 -- 15
-    "",                                                           -- 16
-    "## Notes created today",                                     -- 17
-    "",                                                           -- 18
-    "## Log",                                                     -- 19
-    "**Days Sober:**",                                            -- 20
-    "**Hours of Sleep:**",                                        -- 21
-    "- **17:29** broke night doing m with Jess.",                 -- 22
-    "",                                                           -- 23
-    "## Related Notes",                                           -- 24
-    "* [[2026-10-01]]",                                           -- 25
+    "#### Tasks",                                                       -- 12
+    "- [x] have omp deindex omp session transcripts from hister.",      -- 13
+    "",                                                                 -- 14
+    "## Notepad",                                                       -- 15
+    "",                                                                 -- 16
+    "## Notes created today",                                           -- 17
+    "",                                                                 -- 18
+    "## Log",                                                           -- 19
+    "**Days Sober:**",                                                  -- 20
+    "**Hours of Sleep:**",                                              -- 21
+    "- **17:29** broke night doing m with Jess.",                       -- 22
+    "",                                                                 -- 23
+    "## Related Notes",                                                 -- 24
+    "* [[2026-10-01]]",                                                 -- 25
   }
 end
 
@@ -96,14 +96,34 @@ check("wrapped task indents the continuation", multi[2], "  second")
 
 print("-- insert point")
 local lines = daily_note()
-local out = core.insert(lines, "#### Tasks", task)
-check("task lands under the last task", index_of(out, "^%- %[ %] call VOA back$"), 14)
-check("the existing task is not disturbed", out[13], "- [x] have omp deindex omp session transcripts from hister.")
-check("the time-blocking list above stays where it is", out[11], "- **Time Blocking:** Dedicate specific hours to specific domains")
+local out = core.insert(lines, "#### Tasks", task, "top")
+check("task lands directly under the heading", index_of(out, "^%- %[ %] call VOA back$"), 13)
+check("the existing task is pushed down, not disturbed", out[14],
+  "- [x] have omp deindex omp session transcripts from hister.")
+check("the time-blocking list above stays where it is", out[11],
+  "- **Time Blocking:** Dedicate specific hours to specific domains")
 check("blank line before the next heading survives", out[15], "")
 check("the next heading does not move", out[16], "## Notepad")
 check("input is not mutated", lines[13], "- [x] have omp deindex omp session transcripts from hister.")
 check("exactly one line added", #out, #lines + 1)
+
+-- The reason "top" exists: a `#### Tasks` section that carries `##### Goal:`
+-- subsections. An end-of-section append files the new task under the last
+-- goal; the top placement must not.
+local goals = {
+  "#### Tasks",
+  "- [ ] existing loose task",
+  "##### Goal: get dental under control",
+  "- [ ] research silicone soft dentures",
+  "",
+  "## Notepad",
+}
+out = core.insert(goals, "#### Tasks", { "- [ ] call VOA back" }, "top")
+check("task lands under the heading, not under the goal", index_of(out, "^%- %[ %] call VOA back$"), 2)
+check("the loose task is pushed below the new one", out[3], "- [ ] existing loose task")
+check("the goal subsection is untouched", out[4], "##### Goal: get dental under control")
+check("the default placement still appends to the section end", core.insert(goals, "#### Tasks", { "- [ ] x" })[5],
+  "- [ ] x")
 
 out = core.insert(daily_note(), "## Log", log)
 check("log lands at the end of its section", index_of(out, "^%- %*%*%d%d:%d%d%*%* sat down to study$"), 23)
@@ -111,7 +131,7 @@ check("the stats lines above it stay put", out[20], "**Days Sober:**")
 check("the blank separator before the next heading stays put", out[24], "")
 check("the next heading moves by one line", out[25], "## Related Notes")
 
-out = core.insert({ "# note", "## Operations", "- [x] a" }, "#### Tasks", task)
+out = core.insert({ "# note", "## Operations", "- [x] a" }, "#### Tasks", task, "top")
 check("missing section gets a blank line before it", out[4], "")
 check("missing section is appended", out[5], "#### Tasks")
 check("missing section: entry follows", out[6], "- [ ] call VOA back")
@@ -121,9 +141,9 @@ print("-- which section the float writes to")
 -- visible: this is the only place the mode table is observable from outside.
 local appended = {}
 local real_append = core.append
-core.append = function(path, heading, bullets)
+core.append = function(path, heading, bullets, place)
   local target = path or core.daily_note_path()
-  appended[#appended + 1] = { path = target, heading = heading, bullets = bullets }
+  appended[#appended + 1] = { path = target, heading = heading, bullets = bullets, place = place }
   return target
 end
 
@@ -146,6 +166,7 @@ end
 local wrote = capture_as("task", "email the landlord")
 check("task mode writes to the tasks heading", wrote.heading, "#### Tasks")
 check("task mode writes a checkbox", wrote.bullets[1]:match("^%- %[ %] email the landlord$") ~= nil, true)
+check("task mode lands under the heading, newest first", wrote.place, "top")
 check("the capture defaults to today's daily note", wrote.path, core.daily_note_path())
 check("exactly one confirmation", #notices, 1)
 check("confirmation names the kind and the file", notices[1].msg, "Task → " .. vim.fn.fnamemodify(wrote.path, ":t"))
@@ -153,6 +174,7 @@ check("confirmation names the kind and the file", notices[1].msg, "Task → " ..
 wrote = capture_as("log", "read for an hour")
 check("log mode writes to the log heading", wrote.heading, "## Log")
 check("log mode writes a stamped line", wrote.bullets[1]:match("^%- %*%*%d%d:%d%d%*%* read for an hour$") ~= nil, true)
+check("log mode keeps the default end-of-section placement", wrote.place, nil)
 
 M.capture()
 check("the float opens in task mode", vim.api.nvim_win_get_config(0).title[1][1]:match("Task >") ~= nil, true)

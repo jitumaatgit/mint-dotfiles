@@ -114,9 +114,13 @@ Bare `task` or `log` is shorthand for the same.
 A task does not go under `#### Tasks` by accident. The section is found by its
 exact heading text and the search stops at the next heading of the same or a
 higher level, so `#### Tasks` runs to the `## Notepad` that follows it and not
-into the section above. The entry lands after the **last non-blank line** of
-the section, so a trailing `### Goal: <name>` heading keeps capturing entries
-and the blank line before the next `##` stays put. A missing section is created
+into the section above. A **task lands directly under the heading** — newest
+first, so the section reads in reverse chronological order — because the
+section can carry `##### Goal: <name>` subsections and an end-of-section append
+would file the new task under the last goal. A **log entry lands after the
+last non-blank line** of its section, so a trailing `### Goal: <name>` heading
+keeps capturing entries, the day's stamps stay in the order they happened, and
+the blank line before the next `##` stays put. A missing section is created
 at the end of the file.
 
 The date is resolved by obsidian.nvim when it is loaded, because it owns

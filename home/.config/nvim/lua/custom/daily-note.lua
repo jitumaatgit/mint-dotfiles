@@ -8,7 +8,10 @@
 --   * catching what lands in it -- a float with a `<Tab>` between `#### Tasks`
 --     (a `- [ ]` checkbox, the convention `task-auto-complete.lua` already
 --     completes on save) and `## Log` (a `- **HH:MM**` line), because those are
---     the two sections of the day that get written from outside it.
+--     the two sections of the day that get written from outside it. A task
+--     goes straight under its heading -- newest first, never under one of the
+--     `##### Goal:` subsections the section can hold -- while a log line
+--     appends to the end of its section, after the day's earlier stamps.
 --
 -- The float, the section rules and the write path are custom.note-capture's.
 -- What lives here is which section each entry belongs to, how it is spelled,
@@ -56,6 +59,12 @@ end
 
 --- The capture float's modes, in the order <Tab> walks them: a task first,
 --- because that is the one that must not be lost.
+---
+--- The task lands at the *top* of `#### Tasks` (reverse chronological order)
+--- for a structural reason, not an aesthetic one: the section carries
+--- `##### Goal: <name>` subsections, and an end-of-section append would file
+--- the new task under the last goal. The log stays at the bottom, where the
+--- day's stamps read in the order they happened.
 ---@return core.CaptureMode[]
 local function modes()
   return {
@@ -64,6 +73,7 @@ local function modes()
       label = "Task",
       title = "Task > ",
       heading = heading_or("daily_note_task_heading", DEFAULT_TASK_HEADING),
+      place = "top",
       bullet = task_bullet,
     },
     {
@@ -170,7 +180,9 @@ function M.setup()
 
   vim.api.nvim_create_user_command("DailyNoteCapture", function(cmd)
     M.capture({ mode = cmd.args ~= "" and cmd.args or nil, oneshot = cmd.bang })
-  end, { nargs = "?", bang = true, desc = "Capture a task or log into today's daily note (:DailyNoteCapture! quits when done)" })
+  end,
+    { nargs = "?", bang = true, desc =
+    "Capture a task or log into today's daily note (:DailyNoteCapture! quits when done)" })
 
   -- Publish the RPC address for the external trigger. VimEnter rather than
   -- setup() so the address exists before anything can try to reach it. Both

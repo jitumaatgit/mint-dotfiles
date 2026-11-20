@@ -138,18 +138,25 @@ end
 --- Pure: returns a new list and never touches its input, so it can be
 --- exercised without a vault (see daily-note_test.lua).
 ---
---- Entries go after the last non-blank line of the section rather than right
---- after the heading, which matters in two ways: a trailing `### Goal: <name>`
---- heading keeps capturing entries (the weekly note groups by goal), and the
---- blank line separating the section from the next heading stays where it is.
+--- Where the entry lands is `place`:
+---   * `"bottom"` (the default) after the last non-blank line of the section,
+---     which matters in two ways: a trailing `### Goal: <name>` heading keeps
+---     capturing entries (the weekly note groups by goal), and the blank line
+---     separating the section from the next heading stays where it is.
+---   * `"top"` immediately under the heading line. A section that carries
+---     `##### Goal:` subsections must not have loose entries appended after
+---     them -- `#### Tasks` would file a new task under somebody's goal -- so
+---     its capture goes straight under the heading, and going there every time
+---     also reads as reverse chronological order (newest first).
 --- A section of any depth can be named -- the search stops at the next heading
 --- of the same or a higher level, so `#### Tasks` runs to the `## Notepad`
 --- that follows it. A missing section is appended at the end of the file.
 ---@param lines string[]
 ---@param heading string
 ---@param bullets string[]
+---@param place "top"|"bottom"|nil
 ---@return string[]
-function M.insert(lines, heading, bullets)
+function M.insert(lines, heading, bullets, place)
   local out = {}
   for i = 1, #lines do
     out[i] = lines[i]
@@ -186,10 +193,18 @@ function M.insert(lines, heading, bullets)
     end
   end
 
-  local last = at
-  for i = at + 1, stop - 1 do
-    if out[i]:match("%S") then
-      last = i
+  local last
+  if place == "top" then
+    -- Directly under the heading, before anything else the section holds:
+    -- even when the section is otherwise empty this stays a heading + entry
+    -- with no blank in between, matching how the template writes the section.
+    last = at
+  else
+    last = at
+    for i = at + 1, stop - 1 do
+      if out[i]:match("%S") then
+        last = i
+      end
     end
   end
 
@@ -277,12 +292,14 @@ end
 --- Append `bullets` to a section of a note.
 ---
 --- `path` nil means today's daily note. Blank bullets are a no-op: pressing
---- <CR> on an empty float is a cancel, not an entry.
+--- <CR> on an empty float is a cancel, not an entry. `place` is the insert
+--- placement and defaults to the section's end; see M.insert.
 ---@param path string|nil
 ---@param heading string
 ---@param bullets string[]
+---@param place "top"|"bottom"|nil
 ---@return string|nil path, string|nil err
-function M.append(path, heading, bullets)
+function M.append(path, heading, bullets, place)
   if type(bullets) ~= "table" or #bullets == 0 then
     return nil
   end
@@ -300,7 +317,7 @@ function M.append(path, heading, bullets)
   -- away underneath the user.
   local buf = M.buffer_for(path)
   local lines = buf and vim.api.nvim_buf_get_lines(buf, 0, -1, false) or vim.fn.readfile(path)
-  lines = M.insert(lines, heading, bullets)
+  lines = M.insert(lines, heading, bullets, place)
 
   if buf and vim.bo[buf].modifiable and not vim.bo[buf].readonly then
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
@@ -328,6 +345,7 @@ end
 ---@field label string         what a confirmation says: "Task"
 ---@field title string         border label: "Task > "
 ---@field heading string       section the entry lands in: "#### Tasks"
+---@field place "top"|"bottom"|nil where in the section the entry lands; "top" = right under the heading (newest first), nil = the section's end
 ---@field bullet fun(text: string): string[]
 
 ---@class CaptureState
@@ -396,7 +414,7 @@ local function commit_float(st)
   close_float()
 
   if text:match("%S") then
-    local path, err = M.append(target, mode.heading, mode.bullet(text))
+    local path, err = M.append(target, mode.heading, mode.bullet(text), mode.place)
     if path then
       vim.notify(mode.label .. " → " .. vim.fn.fnamemodify(path, ":t"), vim.log.levels.INFO, { title = mode.name })
     else
@@ -574,7 +592,8 @@ function M.ensure_server()
   local ok, addr = pcall(vim.fn.serverstart)
   if not ok or type(addr) ~= "string" or addr == "" then
     vim.schedule(function()
-      vim.notify("note capture: could not start RPC server; the system-wide hotkey will not reach this nvim", vim.log.levels.WARN)
+      vim.notify("note capture: could not start RPC server; the system-wide hotkey will not reach this nvim",
+        vim.log.levels.WARN)
     end)
     return nil
   end
