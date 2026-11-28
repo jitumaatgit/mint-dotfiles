@@ -1,25 +1,25 @@
 modelRoles:
-  plan: opencode-go/beam-free:high
-  advisor: opencode-go/cat-jam-free:high
-  judge: opencode-zen/jev-1.13-free
+  plan: opencode-go/glm-5.3:auto
+  advisor: opencode-go/deepseek-v4.1-flash:auto
+  judge: opencode-go/jev-1.14
   web: web/exa
-  vision: opencode-go/deepseek-v4-flash-vision-exp:auto
-  commit: opencode-go/beam-free:medium
-  tiny: opencode-go/beam-free:medium
-  memory: opencode-go/beam-free:high
-  task: opencode-zen/beam-free:high
-  default: opencode-go/beam-free
-  slow: opencode-go/beam-free:high
-  smol: opencode-go/beam-free:low
-  FREE: opencode-go/cat-jam-free:auto
-symbolPreset: unicode
+  commit: opencode-go/deepseek-v4.1-flash:auto
+  tiny: opencode-go/deepseek-v4.1-flash:auto
+  memory: opencode-go/deepseek-v4.1-flash:auto
+  task: opencode-go/deepseek-v4.1-flash:auto
+  default: opencode-go/deepseek-v4.1-flash:high
+  slow: opencode-go/deepseek-v4.1-flash:max
+  smol: opencode-go/deepseek-v4.1-flash:low
+  FREE: opencode-go/hy4-flash-free:auto
+  vision: opencode-go/hungerg-free:auto
+symbolPreset: nerd
 theme:
   dark: dark-catppuccin
-setupVersion: 2
+setupVersion: 3
 defaultThinkingLevel: auto
 compaction:
   enabled: true
-  thresholdTokens: 200000
+  thresholdTokens: 300000
   midTurnEnabled: true
   dropUseless: true
   autoContinue: true
@@ -47,44 +47,42 @@ retry:
       - web/duckduckgo
       - web/public
     smol:
-      - opencode-go/beam-free:high
+      - fcm-router/fcm
     task:
       - fcm-router/fcm
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/hungerg-free
     commit:
       - fcm-router/fcm
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/mimo-v2.6-flash
     tiny:
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/mimo-v2.6-flash
     memory:
       - fcm-router/fcm
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/hungerg-free
     slow:
-      - opencode-go/cat-jam-free:high
-      - opencode-go/longcat-2.5-preview-free
+      - fcm-router/fcm
     advisor:
       - fcm-router/fcm
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/hungerg-free
     default:
-      - opencode-go/deepseek-v4.1-flash:low
-      - opencode-go/longcat-2.5-preview-free
-    vision:
       - fcm-router/fcm
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/beam-free
+    vision:
+      - opencode-go/hy4-flash-free
     judge: []
     image: []
     FREE:
       - fcm-router/fcm
-      - opencode-go/longcat-2.5-preview-free
+      - opencode-go/hungerg-free
     plan:
-      - opencode-go/beam-free
+      - fcm-router/fcm
   usageAwareFallback: false
   usageReservePct: 25
   usageReservePolicy: confirm
   waitForUsageReset: false
   fallbackRevertPolicy: cooldown-expiry
 statusLine:
-  separator: pipe
+  separator: powerline-thin
   transparent: true
   compactThinkingLevel: false
   contextLine: embedded
@@ -95,8 +93,10 @@ tui:
   scrollbackRebuild: true
   vimMode: true
   vimModeDisplay: text
-  reactions: false
+  reactions: true
   mouse: false
+  titleSpinner: pulse
+  hyperlinks: always
 display:
   shimmer: classic
   showTokenUsage: true
@@ -129,7 +129,7 @@ tools:
   approvalMode: yolo
   format: auto
   xdev: true
-  outputMaxColumns: 768
+  outputMaxColumns: 512
   abortOnFabricatedResult: true
   approval:
     bash: allow
@@ -150,7 +150,9 @@ tools:
   xdevDocs: inline
   xdevInlineDevices:
     - mcp*
-  artifactSpillThreshold: 50
+  artifactSpillThreshold: 20
+  artifactHeadBytes: 1
+  artifactTailBytes: 6
 error:
   notify: "on"
 recap:
@@ -176,7 +178,7 @@ read:
   renderMarkdown: false
   defaultLimit: 500
   summarize:
-    minTotalLines: 500
+    minTotalLines: 200
     enabled: true
 bash:
   autoBackground:
@@ -184,6 +186,7 @@ bash:
   enabled: true
   direnv: auto
   allowCompoundCommands: true
+  gitGuard: true
 todo:
   eager: default
   reminders: true
@@ -213,7 +216,7 @@ task:
   prewalk: false
   disabledAgents: []
   softRequestBudget: 200
-  enableLsp: false
+  enableLsp: true
   showResolvedModelBadge: true
 goal:
   enabled: true
@@ -226,6 +229,7 @@ edit:
   streamingAbort: false
   autoRepair:
     enabled: true
+  enforceSeenLines: false
 lsp:
   shared: true
   formatOnWrite: true
@@ -286,8 +290,8 @@ ttsr:
   repeatGap: 10
 grep:
   enabled: true
-  contextAfter: 10
-  contextBefore: 5
+  contextAfter: 3
+  contextBefore: 1
 python:
   kernelMode: session
 readLineNumbers: true
@@ -307,7 +311,7 @@ isolation:
   backend: auto
 astEdit:
   enabled: true
-hideThinkingBlock: true
+hideThinkingBlock: false
 hindsight:
   recallBudget: high
 modelPresets:
@@ -321,7 +325,7 @@ modelPresets:
       slow: opencode-go/step-5-preview-free:xhigh
       plan: opencode-go/step-5-preview-free
       advisor: opencode-go/step-5-preview-free:medium
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
       vision: opencode-go/step-5-preview-free:auto
       web: web/exa
       image: openrouter/google/gemini-3-pro-image-preview
@@ -331,10 +335,10 @@ modelPresets:
     modelRoles:
       plan: opencode-go/deepseek-v4.1-flash:auto
       advisor: opencode-go/deepseek-v4.1-flash:auto
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
       web: web/exa
       FREE: opencode-go/cat-jam-free:auto
-      vision: opencode-go/deepseek-v4-flash-vision-exp:auto
+      vision: opencode-go/hungerg-free:auto
       commit: opencode-go/deepseek-v4.1-flash:auto
       tiny: opencode-go/deepseek-v4.1-flash:auto
       memory: opencode-go/deepseek-v4.1-flash:auto
