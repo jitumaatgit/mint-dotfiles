@@ -1,0 +1,10 @@
+# Commits that only move line endings or reformat, excluded from `git blame` so
+# the original authorship of every line survives the churn.
+#
+# GitHub applies this file automatically. A local clone needs it once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# Full 40-character SHAs, one per line; `#` starts a comment.
+
+# chore: store every text file as LF and pin it with .gitattributes
+ede2d948954f6212abea848ddadf80d1d4d6bcc4
