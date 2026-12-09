@@ -124,6 +124,34 @@ local essential = read(note_path(2026, 51))
 check("an essential note still has the task", count_tasks(essential), 1)
 check("it lands in Planned Tasks", section(essential, "Planned Tasks"):lower():find(TASK) ~= nil, true)
 
+print("-- carried tasks")
+-- A task carried into a new week is work for that week: last week's due date is
+-- already past, so the copy drops `@due` and keeps every other tag. The source
+-- note is history and keeps its line untouched.
+write(vault .. "/docs/goal-dump.md", "# goal-dump\n\n## Goals\n\n### Goal: sleep hygiene\n")
+write(note_path(2026, 46), table.concat({
+  "---",
+  'id: "2026-W46"',
+  "---",
+  "",
+  "# Weekly Note Week 46",
+  "",
+  "---",
+  "## Planned Tasks",
+  "Actions that will ensure I make progress on my goals",
+  "",
+  "### Goal: sleep hygiene",
+  "- [ ] take sleeping pill (21:30, 1 hr before bed) ⏫ @energy(low) @due(2026-12-09 21:30)",
+  "  moved to the evening",
+  "",
+}, "\n"))
+M.create_weekly_note({ year = 2026, week = 47 })
+local planned = section(read(note_path(2026, 47)), "Planned Tasks")
+check("a carried task drops last week's due", planned:find("@due(", 1, true), nil)
+check("the carried task keeps its other tags",
+  planned:find("- [ ] take sleeping pill (21:30, 1 hr before bed) ⏫ @energy(low)", 1, true) ~= nil, true)
+check("the source note keeps its due", read(note_path(2026, 46)):find("@due(2026-12-09 21:30)", 1, true) ~= nil, true)
+
 print("-- workflow list")
 -- The setup list is `## Workflow`, and the note that explains it comes first so
 -- it is read before the week's own chores.

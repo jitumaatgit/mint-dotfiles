@@ -259,6 +259,14 @@ local function get_goals_from_dump()
   return goals
 end
 
+-- A task carried into this week's note is work for *this* week, so last
+-- week's `@due` is already in the past the day the note is written: keeping it
+-- would show the task overdue from the start. Drop the tag from the copy only;
+-- every other tag survives and the source note is never rewritten.
+local function strip_due(line)
+  return (line:gsub("%s*@due%b()", ""))
+end
+
 local function get_unfinished_tasks_from_last_week(iso_data, goals)
   local valid_goals = {}
   for _, goal in ipairs(goals) do
@@ -697,7 +705,7 @@ local function generate_weekly_note_content(iso_data, week_dates, mode)
       for _, group in ipairs(tasks) do
         for _, task_line in ipairs(group) do
           if task_line ~= "" then
-            table.insert(lines, task_line)
+            table.insert(lines, strip_due(task_line))
           end
         end
       end
