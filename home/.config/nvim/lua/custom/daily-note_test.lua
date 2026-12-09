@@ -282,6 +282,21 @@ check(
   1
 )
 
+-- A new note is a copy of one of these three templates, so a recurring task
+-- missing from one of them is missing from those days. Exactly once per
+-- template: a second copy would show up twice in every note made that day.
+for _, day in ipairs({ friday, friday + 24 * 3600, friday + 2 * 24 * 3600 }) do
+  local template = core.daily_template(day)
+  local body = table.concat(read(vim.fn.expand("~/notes/" .. template)), "\n")
+  local count = 0
+  for line in body:gmatch("[^\n]+") do
+    if line:match("^%- %[ %] group tangents by goal") then
+      count = count + 1
+    end
+  end
+  check("one 'group tangents by goal' task in " .. template, count, 1)
+end
+
 print("-- daily heading substitution")
 check("Friday heading", core.daily_heading(friday), "2026-11-27 Friday")
 check("Saturday heading", core.daily_heading(friday + 24 * 3600), "2026-11-28 Saturday")
