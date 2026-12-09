@@ -347,6 +347,40 @@ modelPresets:
       smol: opencode-go/deepseek-v4.1-flash:low
       slow: opencode-go/deepseek-v4.1-flash:max
     defaultThinkingLevel: auto
+  reverse engineering:
+    modelRoles:
+      default: opencode-go/deepseek-v4.1-flash:high
+      plan: opencode-go/hy4:xhigh
+      advisor: opencode-go/claude-haiku-5-5:medium
+      judge: opencode-go/jev-1.14
+      smol: opencode-go/deepseek-v4.1-flash:low
+      slow: opencode-go/hy4:xhigh
+      tiny: opencode-go/hy4-flash:minimal
+      memory: opencode-go/glm-5.3-flash:low
+      task: opencode-go/deepseek-v4.1-flash:high
+      commit: opencode-go/claude-haiku-5-5:low
+      web: web/exa
+      vision: opencode-go/gemini-4-argon:low
+      FREE: opencode-go/subq-savant-1.4-free:high
+      image: openrouter/google/gemini-3-pro-image-preview
+    defaultThinkingLevel: high
+  security research:
+    modelRoles:
+      default: opencode-go/claude-haiku-5-5:max
+      plan: opencode-go/deepseek-v4-pro:high
+      advisor: opencode-go/deepseek-v4.1-flash:high
+      judge: opencode-go/jev-1.14
+      smol: opencode-go/deepseek-v4.1-flash:low
+      slow: opencode-go/hy4:xhigh
+      tiny: opencode-go/hy4-flash:minimal
+      memory: opencode-go/glm-5.3-flash:low
+      task: opencode-go/deepseek-v4.1-flash:high
+      commit: opencode-go/claude-haiku-5-5:low
+      web: web/exa
+      vision: opencode-go/gemini-4-argon:low
+      FREE: opencode-go/subq-savant-1.4-free:high
+      image: openrouter/google/gemini-3-pro-image-preview
+    defaultThinkingLevel: max
 shellMinimizer:
   sourceOutlineLevel: default
 ratchet:
