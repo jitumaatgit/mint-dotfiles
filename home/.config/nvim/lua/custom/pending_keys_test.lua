@@ -127,6 +127,27 @@ feed("2d")
 feed("d")
 check("a count with a doubled operator stays one segment", tape(), "2dd")
 
+print("-- the tape fits a note's statusline")
+scratch()
+vim.o.columns = 53
+vim.cmd("file " .. vim.fn.fnameescape(tmp .. "/2026-12-08.md"))
+vim.bo.filetype = "markdown"
+M.push("0123456789012345678901234567890123456789") -- 40 chars, the ceiling
+check("a narrow note trims the tape to the lean line", vim.fn.strdisplaywidth(tape()), 18)
+check("the trim is the tape's own ellipsis", vim.fn.strcharpart(tape(), 0, 1), "…")
+check("the trim keeps the newest keys", tape():sub(-3), "789")
+
+vim.o.columns = 120
+check("a wide note keeps the full tape", vim.fn.strdisplaywidth(tape()), 40)
+check("a wide note does not trim", vim.fn.strcharpart(tape(), 0, 1), "0")
+
+vim.o.columns = 53
+vim.bo.filetype = "lua"
+check("other buffers keep the 40-char cap", vim.fn.strdisplaywidth(tape()), 40)
+
+vim.o.columns = 120
+vim.bo.filetype = "markdown"
+
 vim.fn.delete(tmp, "rf")
 
 print(failed == 0 and "\nAll pending-keys checks passed." or ("\n" .. failed .. " check(s) FAILED."))

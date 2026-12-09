@@ -26,6 +26,15 @@ local M = {}
 
 local MAX_SEGMENTS = 8
 local MAX_CHARS = 40
+-- A note's statusline is the lean one (mode + file name + tape + cursor
+-- position). Measured at 53 columns: 22 of them are chrome (mode, separators,
+-- cursor position and padding), so the tape gets what the file name leaves.
+-- Reserving it matters twice: without the cap nvim clips the *start* of the
+-- right-aligned half and cuts a token in half, and a tape that overruns by even
+-- two columns pushes the file name into the truncation point instead.
+local NOTE_FT = { markdown = true, text = true }
+local NOTE_CHROME = 22 -- mode + separators + cursor position + padding
+local MIN_CHARS = 12
 local INSERT_MARK = " ⟨ins⟩"
 local COALESCE = "×"
 -- One press is reported up to three times within ~7 ms (a Lua mapping, its
@@ -33,6 +42,15 @@ local COALESCE = "×"
 local DUPLICATE_MS = 10
 
 local uv = vim.uv or vim.loop
+
+--- Characters the tape may take in the statusline of the current buffer.
+local function max_chars()
+  if not NOTE_FT[vim.bo.filetype] then
+    return MAX_CHARS
+  end
+  local name = vim.fn.strdisplaywidth(vim.fn.expand("%:t"))
+  return math.max(MIN_CHARS, math.min(MAX_CHARS, vim.o.columns - NOTE_CHROME - name))
+end
 
 -- { text = "ciw", n = 1 } per committed segment.
 local segments = {}
@@ -101,10 +119,11 @@ function M.status()
     parts[#parts + 1] = pend_text()
   end
   local tape = table.concat(parts, " ")
+  local max = max_chars()
   local chars = vim.fn.strchars(tape)
-  if chars > MAX_CHARS then
+  if chars > max then
     -- Keep the newest keys; the oldest end is the one worth losing.
-    tape = "…" .. vim.fn.strcharpart(tape, chars - MAX_CHARS + 1, MAX_CHARS - 1)
+    tape = "…" .. vim.fn.strcharpart(tape, chars - max + 1, max - 1)
   end
   if in_insert then
     return tape .. INSERT_MARK
