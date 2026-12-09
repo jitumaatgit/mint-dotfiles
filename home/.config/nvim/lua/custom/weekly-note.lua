@@ -41,32 +41,43 @@ local d = os.date("*t", jd_to_unix(jd))
 return { year = d.year, month = d.month, day = d.day }
 end
 
+-- Thursday of the ISO week containing 4 January, i.e. of week 1 of `year`.
+local function first_thursday_jd(year)
+  local jan4 = julian_day(year, 1, 4)
+  local jan4_weekday = (jan4 + 1) % 7
+  return jan4 - (jan4_weekday + 6) % 7 + 3
+end
+
+-- ISO-8601 week of day `jd`: Monday-based, week 1 holds the first Thursday of
+-- the year, so a year has 52 or 53 weeks, not always 52.
+local function iso_week_of_jd(jd)
+  local weekday = (jd + 1) % 7 -- 0 = Sunday
+  local thursday = jd - (weekday + 6) % 7 + 3
+  local year = jd_to_date(thursday).year
+  return {
+    year = year,
+    week = math.floor((thursday - first_thursday_jd(year)) / 7) + 1,
+  }
+end
+
+-- 28 December always falls in the last ISO week of its year.
+local function iso_weeks_in_year(year)
+  return iso_week_of_jd(julian_day(year, 12, 28)).week
+end
+
+-- The weekly note covers Sunday..Saturday, which straddles two ISO weeks: its
+-- Sunday is the last day of the previous one. Label the note with the ISO week
+-- of the window's Thursday (ISO's anchor day), i.e. the week its Monday..Saturday
+-- fall in -- the week it wraps up. Anchoring on the Sunday instead left every
+-- note one week behind the `date +%V` of the days it contains.
 local function get_iso_week_data(date)
   local jd = julian_day(date.year, date.month, date.day)
   local weekday = (jd + 1) % 7
   local sunday = jd - weekday
-  local sunday_year = jd_to_date(sunday).year
-  local jan1 = julian_day(sunday_year, 1, 1)
-  local jan1_wd = (jan1 + 1) % 7
-  local first_sunday = jan1 + ((7 - jan1_wd) % 7)
 
-  local yr, week
-  if sunday < first_sunday then
-    yr = sunday_year - 1
-    week = 52
-  else
-    yr = sunday_year
-    week = math.floor((sunday - first_sunday) / 7) + 1
-    if week > 52 then
-      week = 52
-    end
-  end
-
-  return {
-    year = yr,
-    week = week,
-    sunday_jd = sunday,
-  }
+  local iso = iso_week_of_jd(sunday + 4)
+  iso.sunday_jd = sunday
+  return iso
 end
 
 local function format_date(d)
@@ -109,9 +120,16 @@ local function extract_section(content, section_name)
 	return match and match:gsub("^%s+", ""):gsub("%s+$", "") or nil
 end
 
+-- Daily notes spell this line `*Hours of Sleep:* 7` (current template) or
+-- `**Hours of Sleep:** 7` (older notes, sometimes `_7_` or `7+`); a day left
+-- unrecorded is empty or `?`.
 local function extract_sleep(content)
-	local sleep = content:match("%*%*Hours of Sleep:%*%*%s*(%d+%.?%d*)")
-	return sleep and tonumber(sleep) or nil
+	local raw = content:match("Hours of Sleep:%s*([^\n]*)")
+	if not raw then
+		return nil
+	end
+	local hours = raw:gsub("[*_]", ""):match("^%s*(%d+%.?%d*)")
+	return hours and tonumber(hours) or nil
 end
 
 local function extract_energy_avg(content)
@@ -196,14 +214,10 @@ local function get_adjacent_week(iso_data, direction)
 
   if new_week < 1 then
     new_year = new_year - 1
-    local dec28_iso = get_iso_week_data({ year = new_year, month = 12, day = 28 })
-    new_week = dec28_iso.week
-  elseif new_week > 52 then
-    local dec28_iso = get_iso_week_data({ year = new_year, month = 12, day = 28 })
-    if new_week > dec28_iso.week then
-      new_year = new_year + 1
-      new_week = 1
-    end
+    new_week = iso_weeks_in_year(new_year)
+  elseif new_week > iso_weeks_in_year(new_year) then
+    new_year = new_year + 1
+    new_week = 1
   end
 
   return { year = new_year, week = new_week }
@@ -653,14 +667,11 @@ function M.follow_weekly_link()
 end
 
 local function get_iso_data_from_week(year, week)
-  local jan1_jd = julian_day(year, 1, 1)
-  local jan1_wd = (jan1_jd + 1) % 7
-  local first_sunday = jan1_jd + ((7 - jan1_wd) % 7)
-  local sunday_jd = first_sunday + (week - 1) * 7
+  local thursday = first_thursday_jd(year) + (week - 1) * 7
   return {
     year = year,
     week = week,
-    sunday_jd = sunday_jd,
+    sunday_jd = thursday - 4,
   }
 end
 
