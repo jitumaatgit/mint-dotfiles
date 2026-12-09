@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Prompt Optimizer (web)
+GenericName=LLM Prompt Optimizer
+Comment=Open the prompt-optimizer dashboard in the browser
+Exec=xdg-open http://localhost:8081/
+Icon=web-browser
+Terminal=false
+Categories=Utility;TextTools;
+Keywords=prompt;LLM;AI;optimizer;GPT;Claude;

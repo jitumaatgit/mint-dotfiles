@@ -1,0 +1,43 @@
+# prompt optimizer — browser dashboard, not the desktop app
+
+The prompt-optimizer runs in Docker behind nginx on `localhost:8081`: the
+dashboard at `/`, the MCP endpoint at `/mcp`. The Electron AppImage in
+`~/.local/opt/PromptOptimizer` talks to the same backend, so the desktop app was
+never needed — it was only another window onto the same server.
+
+The menu entry that launched it is gone; the entry that remains opens the
+dashboard in the browser.
+
+| Entry | Exec | What it does |
+|---|---|---|
+| `promptoptimizer-web.desktop` | `xdg-open http://localhost:8081/` | "Prompt Optimizer (web)" — dashboard in the default browser |
+| ~~`promptoptimizer.desktop`~~ | ~~`~/.local/bin/promptoptimizer`~~ | removed; launched the AppImage |
+
+## Why the old entry is gone for good
+
+`promptoptimizer.desktop` had no source in this repo and none in the home-git
+snapshot: it was written by hand when the AppImage was installed (entry dated
+Oct 8, the `~/.local/bin/promptoptimizer` wrapper Oct 9), and no dotfiles
+installer, patch script, package, or AppImage integration tool creates it —
+there is no `appimagekit`/AppImageLauncher hook on this machine. So nothing can
+recreate it on the next `install.sh` or `stow -R`. Deleting the file *is* the
+permanent removal; the note you are reading is the record of that decision.
+
+`~/.local/bin/promptoptimizer` and the AppImage are deliberately left in place:
+the wrapper still launches the desktop build from a shell, it is simply no
+longer reachable from the application menu.
+
+## Deploy and verify
+
+The web entry is stowed like every other desktop file, from
+`home/.local/share/applications/promptoptimizer-web.desktop`. `install.sh` and
+`smoke.sh` both `stow --no-folding … home`, which deploys it.
+
+```sh
+desktop-file-validate ~/.local/share/applications/promptoptimizer-web.desktop
+test ! -e ~/.local/share/applications/promptoptimizer.desktop && echo "desktop entry removed"
+curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:8081/   # 200
+```
+
+If the dashboard does not answer, the container is the thing to look at — this
+entry only opens a URL and cannot start the stack.
