@@ -1,5 +1,5 @@
 modelRoles:
-  plan: opencode-go/glm-5.3:auto
+  plan: opencode-go/deepseek-v4.1-flash:auto
   advisor: opencode-go/deepseek-v4.1-flash:auto
   judge: opencode-go/jev-1.14
   web: web/exa
@@ -7,10 +7,10 @@ modelRoles:
   tiny: opencode-go/deepseek-v4.1-flash:auto
   memory: opencode-go/deepseek-v4.1-flash:auto
   task: opencode-go/deepseek-v4.1-flash:auto
-  default: opencode-go/deepseek-v4.1-flash:high
+  default: opencode-go/deepseek-v4.1-flash
   slow: opencode-go/deepseek-v4.1-flash:max
   smol: opencode-go/deepseek-v4.1-flash:low
-  FREE: opencode-go/hy4-flash-free:auto
+  FREE: opencode-go/hungerg-free:high
   vision: opencode-go/hungerg-free:auto
 symbolPreset: nerd
 theme:
