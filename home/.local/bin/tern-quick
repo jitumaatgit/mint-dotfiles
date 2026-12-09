@@ -8,6 +8,12 @@
 # button events to the window under the pointer. Upstream:
 # https://github.com/stencil-hq/tern-sdk/issues/381
 #
+# The main Tern window is fullscreen, and the window manager draws a fullscreen
+# window above the quick window's default layer, so the quick terminal maps
+# behind it. `tern quick` does not set _NET_WM_STATE_ABOVE on show in this build
+# (it only appears while the window demands attention), so ask the WM for it:
+# that layer is above fullscreen here.
+#
 # `tern quick` is a toggle, so the post-call window state decides what happened:
 # a viewable quick window means it was shown and needs focus, none means it was
 # dismissed. A dismiss is success, not an error; only a show that never maps is.
@@ -29,7 +35,10 @@ tern quick
 i=0
 while [ "$i" -lt 25 ]; do
   for id in $(quick_windows); do
-    exec xdotool windowfocus "$id"
+    xdotool windowfocus "$id"
+    wmctrl -i -r "$id" -b add,above 2>/dev/null || true
+    xdotool windowraise "$id" 2>/dev/null || true
+    exit 0
   done
   i=$((i + 1))
   # Dismissed: there was a quick terminal to hide and, after a short grace for
