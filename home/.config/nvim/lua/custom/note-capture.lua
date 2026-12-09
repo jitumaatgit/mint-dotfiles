@@ -628,8 +628,10 @@ local function resize_float(st)
   end
 end
 
---- Open the capture float. `<CR>` saves, `<Esc>`/`<C-c>` cancels, `<Tab>`
---- switches between `modes` when there is more than one.
+--- Open the capture float. `<CR>` saves, `<Tab>` switches between `modes` when
+--- there is more than one, and `<Esc>` never loses an entry in one stroke: with
+--- text typed, the first `<Esc>` (insert mode) only leaves insert, and a second
+--- one (normal mode) asks before discarding. An empty float cancels at once.
 ---@param opts { modes: CaptureMode[], mode: string|?, oneshot: boolean|?, path: string|? }|nil
 function M.capture(opts)
   opts = opts or {}
@@ -717,10 +719,29 @@ function M.capture(opts)
     end
   end
 
+  local function has_text()
+    return table.concat(vim.api.nvim_buf_get_lines(st.buf, 0, -1, false), "\n"):match("%S") ~= nil
+  end
+
   map({ "i", "n" }, "<CR>", function()
     commit_float(st)
   end, "Save entry")
-  map({ "i", "n" }, "<Esc>", cancel, "Cancel")
+  map({ "i", "n" }, "<Esc>", function()
+    if not has_text() then
+      cancel()
+      return
+    end
+    if vim.fn.mode():match("^[iR]") then
+      -- A stray <Esc> while typing means "leave insert", not "throw this away".
+      vim.cmd("stopinsert")
+      return
+    end
+    -- Already in normal mode: discarding typed text needs a deliberate yes.
+    -- Cancelling the prompt (or <Esc> in it) keeps the float open.
+    if vim.fn.confirm("Discard " .. current_mode(st).label .. "?", "&Discard\n&Keep editing", 2) == 1 then
+      cancel()
+    end
+  end, "Leave insert / cancel")
   map({ "i", "n" }, "<C-c>", cancel, "Cancel")
 
   if #modes > 1 then

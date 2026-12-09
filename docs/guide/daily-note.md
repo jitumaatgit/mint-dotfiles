@@ -22,9 +22,11 @@ the note itself.
 | `:DailyNoteCapture [task\|log]` | inside nvim | the same float, optionally starting in one mode |
 | `nvim-daily-note [capture]` | any shell | what the two system-wide hotkeys run |
 
-`<CR>` saves and closes; `<Esc>` and `<C-c>` close and change nothing. `<Tab>`
-switches the float between task and log, and the border says which one the next
-keystroke will be.
+`<CR>` saves and closes; `<C-c>` closes and changes nothing. `<Esc>` never
+throws away a typed entry in one stroke: with text in the float the first
+`<Esc>` only leaves insert mode, and a second one asks before discarding. An
+empty float closes on a single `<Esc>`. `<Tab>` switches the float between task
+and log, and the border says which one the next keystroke will be.
 
 ## Going to the daily note
 

@@ -2,8 +2,9 @@
 --
 -- Capture the thought that arrives while you are doing something else, without
 -- leaving the note you are in. `<leader>nT` opens a one-line float, `<CR>`
--- appends the text to the vault and gives the window back, `<Esc>`/`<C-c>`
--- changes nothing at all.
+-- appends the text to the vault and gives the window back. `<C-c>` changes
+-- nothing at all; `<Esc>` never discards a typed thought in one stroke (the
+-- first one leaves insert mode, a second asks).
 --
 -- Everything that makes a capture correct -- the daily-note path, the section
 -- rules, the buffer-aware write, the float, the RPC server -- lives in
@@ -112,7 +113,8 @@ local function modes()
   }
 end
 
---- Open the capture float. `<CR>` saves, `<Esc>`/`<C-c>` cancels.
+--- Open the capture float. `<CR>` saves; `<C-c>` cancels; `<Esc>` leaves insert
+--- mode and, from normal mode, asks before discarding.
 ---@param opts { oneshot: boolean|? }|nil
 function M.capture(opts)
   core.capture({

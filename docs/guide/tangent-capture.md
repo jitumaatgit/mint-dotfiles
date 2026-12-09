@@ -13,9 +13,11 @@ between you and the thought. One keystroke in, one line out, and you are back.
 | `<Super>t` | anywhere in the Cinnamon session |
 | `nvim-tangent-capture` | any shell, including one with no nvim running |
 
-`<CR>` saves and closes; `<Esc>` and `<C-c>` close and change nothing. With no
-nvim running, the script starts one whose only job is the float, and it quits
-again on save or cancel.
+`<CR>` saves and closes; `<C-c>` closes and changes nothing. `<Esc>` never
+throws away a typed thought in one stroke: with text in the float the first
+`<Esc>` only leaves insert mode, and a second one asks before discarding. An
+empty float closes on a single `<Esc>`. With no nvim running, the script starts
+one whose only job is the float, and it quits again on save or cancel.
 
 ## Where it lands
 
