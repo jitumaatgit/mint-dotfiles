@@ -6,9 +6,9 @@
 --     nvim-daily-note script. A window already showing the note is focused
 --     instead of being opened a second time.
 --   * catching what lands in it -- a float with a `<Tab>` between `#### Tasks`
---     (a `- [ ]` checkbox, the convention `task-auto-complete.lua` already
---     completes on save) and `## Log` (a `- **HH:MM**` line), because those are
---     the two sections of the day that get written from outside it. A task
+--     (a `- [ ]` checkbox, the convention the vault's task tooling reads) and
+--     `## Log` (a `- **HH:MM**` line), because those are the two sections of
+--     the day that get written from outside it. A task
 --     goes straight under its heading -- newest first, never under one of the
 --     `##### Goal:` subsections the section can hold -- while a log line
 --     appends to the end of its section, after the day's earlier stamps.
@@ -38,8 +38,8 @@ local function heading_or(name, default)
 end
 
 --- A task is a checkbox, which is the shape the rest of the vault's tooling
---- reads: `task-auto-complete.lua` moves `- [x]` lines to `## Completed` on save
---- and stamps them, and `obsidian-task-filter.lua` greps for `- [ ]`.
+--- reads: checkmate archives `- [x]` items into `## Archived`, and
+--- `obsidian-task-filter.lua` greps for `- [ ]`.
 ---@param text string
 ---@return string[]
 local function task_bullet(text)
@@ -124,17 +124,17 @@ function M.open()
     return path
   end
 
-  -- Not loaded: obsidian.nvim's own daily-note creation applies the vault's
-  -- folder, frontmatter and template rules, which is exactly what a cold start
-  -- needs. It opens the note too, so there is nothing left to do.
+  -- Not loaded: obsidian.nvim creates the note with the vault's folder,
+  -- frontmatter and template rules. It does not open a buffer, and it
+  -- substitutes only the {{token}} form, so the template's
+  -- {DATE}/{DayOfTheWeek} heading is filled in here before the note is
+  -- opened (the pair is Python-compatible; the vault's backfill uses it).
   local obsidian = package.loaded["obsidian"]
   if obsidian and obsidian.get_client then
-    local ok = pcall(function()
+    core.apply_daily_template()
+    pcall(function()
       obsidian.get_client():today()
     end)
-    if ok and core.buffer_for(path) then
-      return path
-    end
   end
 
   core.ensure_file(path)
@@ -181,9 +181,11 @@ function M.setup()
 
   vim.api.nvim_create_user_command("DailyNoteCapture", function(cmd)
     M.capture({ mode = cmd.args ~= "" and cmd.args or nil, oneshot = cmd.bang })
-  end,
-    { nargs = "?", bang = true, desc =
-    "Capture a task or log into today's daily note (:DailyNoteCapture! quits when done)" })
+  end, {
+    nargs = "?",
+    bang = true,
+    desc = "Capture a task or log into today's daily note (:DailyNoteCapture! quits when done)",
+  })
 
   -- Publish the RPC address for the external trigger. VimEnter rather than
   -- setup() so the address exists before anything can try to reach it. Both

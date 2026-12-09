@@ -40,8 +40,8 @@ needs opening:
    usually still sitting in whatever tab you left it in.
 2. **A loaded buffer in no window** — it is put in the current window.
 3. **Nothing at all** — obsidian.nvim creates today's note, applying the vault's
-   folder, frontmatter and template rules, and opens it. This is the same path a
-   capture uses, so a cold start cannot produce a note without a `## Log`.
+   folder, frontmatter and template rules; nvim then opens it. This is the same
+   path a capture uses, so a cold start cannot produce a note without a `## Log`.
 
 The skeleton a new note is made from depends on the day: Monday to Friday
 `dailynote-template.md`, Saturday `saturday-dailynote-template.md`, Sunday
@@ -174,8 +174,8 @@ decision:
 The shapes are the vault's, not this feature's invention:
 
 - A task is a **checkbox**, because that is what the rest of the tooling reads.
-  `task-auto-complete.lua` moves `- [x]` lines into `## Completed` and stamps
-  them on save, and `obsidian-task-filter.lua` greps `- [ ]`.
+  checkmate archives `- [x]` items into `## Archived` (carrying the goal they
+  were filed under), and `obsidian-task-filter.lua` greps `- [ ]`.
 - A log line carries the **clock and not the date**. The section already sits
   under a dated note, and every existing entry reads `- **17:29** ...`. The
   timestamp is local time, for the reason the tangent capture gives: the
@@ -199,6 +199,13 @@ last non-blank line** of its section, so a trailing `### Goal: <name>` heading
 keeps capturing entries, the day's stamps stay in the order they happened, and
 the blank line before the next `##` stays put. A missing section is created
 at the end of the file.
+
+Archiving is checkmate's (`<leader>tg` → `## Archived`). The move drops the
+headings above a task, so a task filed under `##### Goal: <name>` carries that
+goal with it: `- [x] call ride2care ... @goal(get dental under control)`. Only
+root tasks are annotated — children travel with their parent. The rule lives in
+`home/.config/nvim/lua/custom/task-goal-archive.lua`; its self-check is
+`home/.config/nvim/lua/custom/task-goal-archive_test.lua`, run by `./smoke.sh`.
 
 The date is resolved by obsidian.nvim when it is loaded, because it owns
 `daily_notes.folder` and `daily_notes.date_format`; the module mirrors that

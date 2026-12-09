@@ -98,10 +98,16 @@ print("-- insert point")
 local lines = daily_note()
 local out = core.insert(lines, "#### Tasks", task, "top")
 check("task lands directly under the heading", index_of(out, "^%- %[ %] call VOA back$"), 13)
-check("the existing task is pushed down, not disturbed", out[14],
-  "- [x] have omp deindex omp session transcripts from hister.")
-check("the time-blocking list above stays where it is", out[11],
-  "- **Time Blocking:** Dedicate specific hours to specific domains")
+check(
+  "the existing task is pushed down, not disturbed",
+  out[14],
+  "- [x] have omp deindex omp session transcripts from hister."
+)
+check(
+  "the time-blocking list above stays where it is",
+  out[11],
+  "- **Time Blocking:** Dedicate specific hours to specific domains"
+)
 check("blank line before the next heading survives", out[15], "")
 check("the next heading does not move", out[16], "## Notepad")
 check("input is not mutated", lines[13], "- [x] have omp deindex omp session transcripts from hister.")
@@ -122,8 +128,11 @@ out = core.insert(goals, "#### Tasks", { "- [ ] call VOA back" }, "top")
 check("task lands under the heading, not under the goal", index_of(out, "^%- %[ %] call VOA back$"), 2)
 check("the loose task is pushed below the new one", out[3], "- [ ] existing loose task")
 check("the goal subsection is untouched", out[4], "##### Goal: get dental under control")
-check("the default placement still appends to the section end", core.insert(goals, "#### Tasks", { "- [ ] x" })[5],
-  "- [ ] x")
+check(
+  "the default placement still appends to the section end",
+  core.insert(goals, "#### Tasks", { "- [ ] x" })[5],
+  "- [ ] x"
+)
 
 out = core.insert(daily_note(), "## Log", log)
 check("log lands at the end of its section", index_of(out, "^%- %*%*%d%d:%d%d%*%* sat down to study$"), 23)
