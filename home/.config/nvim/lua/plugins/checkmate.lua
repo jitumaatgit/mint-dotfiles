@@ -148,6 +148,37 @@ return {
   config = function(_, opts)
     require("checkmate").setup(opts)
 
+    -- Archive context: `## Archived` drops the heading a completed task lived
+    -- under, so a task filed under a `Goal: X` heading lost the goal it
+    -- served. Rewrite it to carry `@goal(X)` before archiving (pure logic +
+    -- self-check live in custom/task-goal-archive.lua).
+    local goal_archive = require("custom.task-goal-archive")
+    local function annotate_goal_context()
+      local buf = vim.api.nvim_get_current_buf()
+      if not vim.api.nvim_buf_is_valid(buf) then
+        return
+      end
+      local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      local by_row = {}
+      for _, todo in pairs(require("checkmate.parser").get_todo_map(buf)) do
+        by_row[todo.range.start.row] = todo
+      end
+      for _, e in ipairs(goal_archive.edits(lines, function(row)
+        local todo = by_row[row]
+        return todo ~= nil and todo.state_type == "complete" and not todo.parent_id
+      end)) do
+        vim.api.nvim_buf_set_text(buf, e.row, e.col, e.row, e.end_col, { e.text })
+      end
+    end
+
+    -- Patch the module, not just `<leader>tg`: `:Checkmate archive` shares it.
+    local checkmate_mod = require("checkmate")
+    local orig_archive = checkmate_mod.archive
+    checkmate_mod.archive = function(archive_opts)
+      annotate_goal_context()
+      return orig_archive(archive_opts)
+    end
+
     -- Race condition fix: checkmate's TextChanged/TextChangedI autocmds call
     -- process_buffer on every keystroke, which races with render-markdown's
     -- redraw and can hang nvim while typing a partial todo marker like "- [  ]".

@@ -65,6 +65,15 @@ if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom
   exit 1
 fi
 
+# checkmate's archive drops the headings a task sat under. This module decides
+# when a task must carry its owning `##### Goal: X` into `## Archived`; it is
+# pure Lua so the heading/archive-section rules are checked without plugins.
+echo "🧪 Running task-goal-archive self-check"
+if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom/task-goal-archive_test.lua"; then
+  echo "🚫 task-goal-archive self-check failed"
+  exit 1
+fi
+
 # The system-wide trigger picks an editor by process ancestry. --diagnose is the
 # read-only form of that path: it must run and must not open a float while
 # looking. It exits 0 even with no editor running, which is a valid state.
