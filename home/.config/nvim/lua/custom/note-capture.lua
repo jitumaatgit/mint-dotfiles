@@ -255,29 +255,77 @@ function M.bullet_lines(text, prefix, suffix)
     last = last - 1
   end
   local width = vim.o.textwidth
-  out[last] = out[last] .. suffix
-  if width <= 0 or #out[last] <= width then
+  local base = out[last]
+  if width <= 0 or #base + #suffix <= width then
+    out[last] = base .. suffix
     return out
   end
-
-  -- Fill from the right so the stamp shares the last line with the words that
-  -- end the thought instead of being left alone on a short line.
-  local indent = last == 1 and "" or "  "
-  local words = vim.split(out[last]:gsub("^%s+", ""), "%s+", { trimempty = true })
+  -- The stamp is one token whatever its spaces: a reflow must never split
+  -- "(YYYY-MM-DD" from "HH:MM)".
+  local stamp = suffix:gsub("^%s+", "")
+  local words = vim.split(base:gsub("^%s+", ""), "%s+", { trimempty = true })
   table.remove(out, last)
   local built = {}
-  local cur, budget = "", width - #indent
-  for i = #words, 1, -1 do
-    local candidate = cur == "" and words[i] or (words[i] .. " " .. cur)
-    if cur ~= "" and #candidate > budget then
-      table.insert(built, 1, "  " .. cur)
-      budget = width - 2
-      cur = words[i]
+  if last == 1 then
+    -- The bullet line is the one being reflowed: fill forwards so it keeps
+    -- real words. Filling from the stamp backwards would leave a lone `-`,
+    -- which is an empty list item.
+    local cur, budget = "", width
+    for _, word in ipairs(words) do
+      local candidate = cur == "" and word or (cur .. " " .. word)
+      if cur ~= "" and #candidate > budget then
+        table.insert(built, cur)
+        budget = width - 2
+        cur = word
+      else
+        cur = candidate
+      end
+    end
+    table.insert(built, cur)
+    for i = 2, #built do
+      built[i] = "  " .. built[i]
+    end
+    if #built[#built] + #suffix <= width then
+      built[#built] = built[#built] .. suffix
     else
-      cur = candidate
+      table.insert(built, "  " .. stamp)
+    end
+  else
+    -- Only the continuation line is reflowed; the bullet itself is untouched.
+    -- Lay its words plus the stamp out evenly: packing the last line to
+    -- textwidth first would strand the words it could not take on a stub of a
+    -- line above it.
+    table.insert(words, stamp)
+    local budget = width - 2
+    local count, i = 0, 1
+    while i <= #words do
+      local cur = words[i]
+      i = i + 1
+      while i <= #words and #cur + 1 + #words[i] <= budget do
+        cur = cur .. " " .. words[i]
+        i = i + 1
+      end
+      count = count + 1
+    end
+    local idx = 1
+    for n = 1, count do
+      local remaining = 0
+      for j = idx, #words do
+        remaining = remaining + #words[j] + 1
+      end
+      local target = math.ceil(remaining / (count - n + 1))
+      local cur = ""
+      while idx <= #words do
+        local candidate = cur == "" and words[idx] or (cur .. " " .. words[idx])
+        if cur ~= "" and (#candidate > budget or (#cur >= target and n < count)) then
+          break
+        end
+        cur = candidate
+        idx = idx + 1
+      end
+      table.insert(built, "  " .. cur)
     end
   end
-  table.insert(built, 1, indent .. cur)
   for i, line in ipairs(built) do
     table.insert(out, last + i - 1, line)
   end
