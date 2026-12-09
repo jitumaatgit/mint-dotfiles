@@ -95,6 +95,17 @@ if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom
   exit 1
 fi
 
+# The statusline tape names a control key the way it was pressed (`<C-s>`, not
+# nvim's `<C-S>` spelling), and a save pressed while typing must name the
+# insert exit instead of leaking the last character typed onto the tape. The
+# save is LazyVim's own mapping, driven through real feedkeys, so the module is
+# checked where the bug lives rather than through its internals.
+echo "🧪 Running pending-keys tape self-check"
+if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom/pending_keys_test.lua"; then
+  echo "🚫 pending-keys tape self-check failed"
+  exit 1
+fi
+
 # The system-wide trigger picks an editor by process ancestry. --diagnose is the
 # read-only form of that path: it must run and must not open a float while
 # looking. It exits 0 even with no editor running, which is a valid state.

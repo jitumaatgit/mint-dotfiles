@@ -70,8 +70,18 @@ local function pend_raw()
   return table.concat(pending)
 end
 
+-- nvim spells a control key with its letter in uppercase (`<C-S>` for <C-s>),
+-- which reads as a different chord than the one pressed -- and <C-s> is what
+-- the save mapping is spelled with. Only single letters lose the shift:
+-- `<C-Space>`, `<Esc>` and `<CR>` keep their names.
+local function key_label(text)
+  return (vim.fn.keytrans(text):gsub("<C%-(%u)>", function(letter)
+    return "<C-" .. letter:lower() .. ">"
+  end))
+end
+
 local function pend_text()
-  return vim.fn.keytrans(pend_raw())
+  return key_label(pend_raw())
 end
 
 local function seg_text(seg)
@@ -439,7 +449,12 @@ vim.on_key(function(key, typed)
   -- reported can still be named.
   if first == "i" or first == "R" or first == "t" or mode:sub(1, 2) == "ni" then
     if key == typed then
-      last_insert_key = vim.fn.keytrans(key)
+      last_insert_key = key_label(key)
+    else
+      -- A mapping fired inside insert. It can be the mapping that leaves
+      -- insert for us -- the save presses <Esc> on our behalf -- and then it,
+      -- not the character before it, is the exit InsertLeave has to name.
+      last_insert_key = key_label(typed)
     end
     return
   end
@@ -454,7 +469,7 @@ vim.on_key(function(key, typed)
   -- as the whole lhs) or a held prefix that nvim flushed (op-pending `iw`).
   -- Only a registered mapping is atomic; the rest is walked key by key.
   if vim.fn.strchars(typed) > 1 and mapped[typed] then
-    local text = vim.fn.keytrans(typed)
+    local text = key_label(typed)
     local recorded = pend_raw()
     if recorded ~= "" and typed:sub(1, #recorded) == recorded and not recorded:match("^%d+$") then
       -- The pending keys are this mapping's own leading keys, already reported
