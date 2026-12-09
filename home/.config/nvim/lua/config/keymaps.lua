@@ -33,6 +33,9 @@ map("i", ",", ",<c-g>u")
 map("i", ".", ".<c-g>u")
 map("i", ";", ";<c-g>u")
 
+-- `U` as redo: the built-in undo-line is nearly useless with tree undo
+map("n", "U", "<C-r>", { desc = "Redo" })
+
 -- smart deletion, dd
 -- It solves the issue, where you want to delete empty line, but dd will override you last yank.
 -- Code above will check if u are deleting empty line, if so - use black hole register.
