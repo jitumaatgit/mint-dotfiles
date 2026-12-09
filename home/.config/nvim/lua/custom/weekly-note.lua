@@ -600,8 +600,9 @@ local function generate_weekly_note_content(iso_data, week_dates, mode)
     table.insert(lines, "")
 
     table.insert(lines, "---")
-    table.insert(lines, "## Startup")
+    table.insert(lines, "## Workflow")
     table.insert(lines, "")
+    table.insert(lines, "- [ ] review [[workflow-for-weekly-note]]")
     table.insert(lines, "- [ ] move files to appropriate PARA folders.")
     table.insert(lines, "- [ ] clear email inbox")
     table.insert(lines, "- [ ] look ahead and behind 1 week on calendar, edit as needed")
@@ -610,7 +611,6 @@ local function generate_weekly_note_content(iso_data, week_dates, mode)
     table.insert(lines, "- [ ] Move Items from backlog into todo that will help accomplish goals")
     table.insert(lines, "- [ ] add time sensitive tasks to calendar")
     table.insert(lines, "- [ ] confirm the urgent & important list is honest")
-    table.insert(lines, "- [ ] review [[workflow-for-weekly-note]]")
     table.insert(lines, "")
   end
 
@@ -748,6 +748,48 @@ local function get_iso_data_from_week(year, week)
   }
 end
 
+-- Which window shows `path`, matched on the full buffer name so a pattern
+-- never picks the wrong note.
+local function window_showing(path)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win)) == path then
+      return win
+    end
+  end
+  return nil
+end
+
+-- Window already showing `path`, otherwise a new one opened from the current
+-- window with `cmd`. Re-opening a weekly note must not stack duplicates.
+local function show_beside(path, cmd)
+  local win = window_showing(path)
+  if win then
+    return win
+  end
+  vim.cmd(cmd .. " " .. vim.fn.fnameescape(path))
+  return vim.api.nvim_get_current_win()
+end
+
+-- The weekly note is a snapshot of the two live lists it digests, so opening it
+-- puts them beside it: goal-dump.md in a right-hand column with
+-- task-and-tangent-dump.md directly below it. They are vault notes, not sections
+-- of the weekly note, which is why they need windows of their own. The note
+-- keeps the window it was opened in and gets the focus back.
+local function apply_weekly_layout()
+  local note_win = vim.api.nvim_get_current_win()
+  local goal = vault_path() .. "/docs/goal-dump.md"
+  local dump = vault_path() .. "/docs/task-and-tangent-dump.md"
+  local goal_win
+  if vim.loop.fs_stat(goal) then
+    goal_win = show_beside(goal, "rightbelow vsplit")
+  end
+  if vim.loop.fs_stat(dump) then
+    vim.api.nvim_set_current_win(goal_win or note_win)
+    show_beside(dump, "belowright split")
+  end
+  vim.api.nvim_set_current_win(note_win)
+end
+
 function M.create_weekly_note(opts)
 	local today = os.date("*t")
 	local iso_data = get_iso_week_data(today)
@@ -782,6 +824,7 @@ function M.create_weekly_note(opts)
     end
 		file:close()
 		vim.cmd("edit " .. filepath)
+		apply_weekly_layout()
 		return
 	end
 
@@ -793,6 +836,7 @@ function M.create_weekly_note(opts)
 		file:write(content)
 		file:close()
 		vim.cmd("edit " .. filepath)
+		apply_weekly_layout()
 	else
 		vim.notify("Failed to create weekly note", vim.log.levels.ERROR)
 	end

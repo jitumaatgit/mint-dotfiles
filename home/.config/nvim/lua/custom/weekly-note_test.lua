@@ -124,6 +124,62 @@ local essential = read(note_path(2026, 51))
 check("an essential note still has the task", count_tasks(essential), 1)
 check("it lands in Planned Tasks", section(essential, "Planned Tasks"):lower():find(TASK) ~= nil, true)
 
+print("-- workflow list")
+-- The setup list is `## Workflow`, and the note that explains it comes first so
+-- it is read before the week's own chores.
+local REVIEW = "- [ ] review [[workflow-for-weekly-note]]"
+local function first_checkbox(text)
+  for line in text:gmatch("[^\n]+") do
+    if line:match("^%s*[-*+] %[") then
+      return line
+    end
+  end
+end
+local function count_line(content, text)
+  local n = 0
+  for line in content:gmatch("[^\n]+") do
+    if line == text then
+      n = n + 1
+    end
+  end
+  return n
+end
+local generated = read(note_path(2026, 49))
+check("the setup section is Workflow", generated:match("\n## Workflow\n") ~= nil, true)
+check("no Startup heading is generated", generated:match("\n## Startup\n"), nil)
+check("the review task is the first task", first_checkbox(section(generated, "Workflow")), REVIEW)
+check("the review task appears once", count_line(generated, REVIEW), 1)
+
+print("-- window layout")
+-- The weekly note is a snapshot of two live lists, so opening it puts them
+-- beside it: goal-dump.md in a right-hand column with task-and-tangent-dump.md
+-- directly below it, and the note keeps the focus.
+write(vault .. "/docs/goal-dump.md", "# goal-dump\n")
+write(vault .. "/docs/task-and-tangent-dump.md", "# task and tangent dump\n")
+local function window_showing(path)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win)) == path then
+      return win
+    end
+  end
+end
+M.create_weekly_note({ year = 2026, week = 52 })
+local note_win = window_showing(note_path(2026, 52))
+local goal_win = window_showing(vault .. "/docs/goal-dump.md")
+local dump_win = window_showing(vault .. "/docs/task-and-tangent-dump.md")
+check("the note and both dumps have a window", #vim.api.nvim_list_wins(), 3)
+if note_win and goal_win and dump_win then
+  local np, gp, dp = vim.fn.win_screenpos(note_win), vim.fn.win_screenpos(goal_win), vim.fn.win_screenpos(dump_win)
+  check("the goal dump is right of the note", gp[2] > np[2], true)
+  check("the task dump is below the goal dump", dp[1] > gp[1], true)
+  check("both dumps share the right-hand column", dp[2], gp[2])
+  check("the note keeps the focus", vim.api.nvim_get_current_win(), note_win)
+else
+  check("the note, the goal dump and the task dump each have a window", false, true)
+end
+M.create_weekly_note({ year = 2026, week = 52 })
+check("reopening does not stack windows", #vim.api.nvim_list_wins(), 3)
+
 vim.fn.delete(vault, "rf")
 
 check("no failures", failed, 0)
