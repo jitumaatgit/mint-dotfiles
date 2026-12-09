@@ -50,6 +50,10 @@ SKIP_DIRS = {".git", ".obsidian", ".trash", "node_modules", "__pycache__"}
 DEFAULT_IGNORE_GLOBS = ["docs/50-templates/"]
 
 DUE_FORMATS = ("%Y-%m-%d %H:%M", "%Y-%m-%d")
+# A bare `@due(YYYY-MM-DD)` names a day, not an instant. Both readers must mean
+# the same moment: daily_task_brief.py's _parse_stamp uses 23:59 for it, so a
+# date-only task alerts at the end of its day here too, not at 00:00.
+END_OF_DAY = dt.time(23, 59)
 
 
 class Config:
@@ -143,14 +147,18 @@ def prune_state(state: dict, now: dt.datetime, max_age_days: int = 365) -> dict:
 def parse_due(raw: str):
     """Return a datetime for a due value, or None if unparseable.
 
-    Never raises: a single malformed tag must not abort the scan.
+    A date without a time resolves to the end of that day (23:59 local), which
+    is what `daily_task_brief.py` does; reading it as 00:00 would make the two
+    disagree for fifteen hours. Never raises: a single malformed tag must not
+    abort the scan.
     """
     raw = raw.strip()
     for fmt in DUE_FORMATS:
         try:
-            return dt.datetime.strptime(raw, fmt)
+            due = dt.datetime.strptime(raw, fmt)
         except ValueError:
             continue
+        return due if "%H" in fmt else dt.datetime.combine(due.date(), END_OF_DAY)
     return None
 
 

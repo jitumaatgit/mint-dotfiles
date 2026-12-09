@@ -68,7 +68,8 @@ class VaultTestCase(unittest.TestCase):
 class ParseTests(unittest.TestCase):
     def test_timed_and_date_only_forms(self):
         self.assertEqual(notify.parse_due("2026-11-15 13:00"), dt.datetime(2026, 11, 15, 13, 0))
-        self.assertEqual(notify.parse_due("2026-11-15"), dt.datetime(2026, 11, 15, 0, 0))
+        # A bare date is a day: 23:59 local, matching daily_task_brief.py.
+        self.assertEqual(notify.parse_due("2026-11-15"), dt.datetime(2026, 11, 15, 23, 59))
 
     def test_unparseable_values_are_none(self):
         # `{date}` is what a template carries before rendering; `T` and `12pm`
@@ -95,6 +96,14 @@ class ScanTests(VaultTestCase):
         self.note("- [ ] x @due(2026-11-15 12:00)\n")
         before = dt.datetime(2026, 11, 15, 11, 59)
         at = dt.datetime(2026, 11, 15, 12, 0)
+        self.assertEqual(list(notify.scan(self.vault, [], before, [])), [])
+        self.assertEqual(len(list(notify.scan(self.vault, [], at, []))), 1)
+
+    def test_a_date_only_task_is_overdue_at_the_end_of_its_day(self):
+        """Same instant as the brief: not at 23:58, yes at 23:59."""
+        self.note("- [ ] x @due(2026-11-15)\n")
+        before = dt.datetime(2026, 11, 15, 23, 58)
+        at = dt.datetime(2026, 11, 15, 23, 59)
         self.assertEqual(list(notify.scan(self.vault, [], before, [])), [])
         self.assertEqual(len(list(notify.scan(self.vault, [], at, []))), 1)
 

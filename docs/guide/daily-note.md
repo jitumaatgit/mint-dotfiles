@@ -78,13 +78,14 @@ they are for. The optional time is 24-hour `HH:MM`; a malformed value is kept
 byte-identical with a warning rather than half-rendered into something
 plausible.
 
-A value *without* a time (`@due({date})`) names a day, not an instant, and the
-two readers still disagree about it: `checkmate-due-notify` parses it as 00:00,
-so it alerts from the start of that day, while `daily_task_brief.py` reads it
-as 23:59 and calls it overdue only at the day's end. The intended rule is end
-of day; aligning the notifier is a known follow-up, and until then a
-hand-written date-only due alerts from midnight. Templates therefore always
-write a time.
+A value *without* a time (`@due({date})`) names a day, not an instant, and both
+readers resolve it to the **same** moment: 23:59 local, the end of that day.
+`checkmate-due-notify` alerts there and `daily_task_brief.py` counts it overdue
+there, so a date-only task cannot be overdue in one tool and pending in the
+other. (Until 2026-12-08 the notifier read it as 00:00, a fifteen-hour window
+of disagreement; the dedup state was migrated so the change did not re-alert
+tasks already notified.) Templates still write an explicit time, so the common
+case never depends on this rule.
 
 Only task lines are rendered, and only when a note is created: the `## Log`
 stats line (`- *{time}* *f{}* *m{}*`), prose that documents the tag, and
