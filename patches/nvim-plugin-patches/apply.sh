@@ -36,6 +36,7 @@ fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 PATCHES=(
   "noice-get-handler-guard|noice.nvim|lua/noice/ui/init.lua|if not event_type then"
   "nvim-notify-empty-message|nvim-notify|lua/notify/render/wrapped-compact.lua|if message[1] == nil then"
+  "nvim-notify-replace-closed|nvim-notify|lua/notify/service/init.lua|mint-dotfiles patch: replace target was closed"
   "obsidian-alias-tostring|obsidian.nvim|lua/obsidian/note.lua|mint-dotfiles patch: path is an obsidian.Path table"
 )
 

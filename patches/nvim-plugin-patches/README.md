@@ -43,6 +43,26 @@ concatenate a nil value* and the notification renderer dies. Guard the nil case.
 Upstream status (checked 2026-11-13, nvim-notify `8701bec`, no CHANGELOG in
 repo, git log quiet): still `message[1] = " " .. message[1]` unguarded. Keep.
 
+### `nvim-notify-replace-closed.patch` — nvim-notify
+
+`lua/notify/service/init.lua`, `NotificationService:replace`: a `replace` target
+that is no longer open (its tab was closed, or a `hide` timeout expired) is
+reported with `vim.notify("No matching notification found to replace")` and the
+new notification is dropped. pomo.nvim redraws a running timer every second by
+replacing its sticky notification, so closing the tab that hosted the timer
+turned into one error per second — and because this config points `vim.notify`
+at nvim-notify with `merge_duplicates = false`, every one of those errors
+became another popup (and another sound). The countdown itself never came back.
+
+Push the new notification when the target is gone: the caller's intent is
+"show this, reusing the old popup if it still exists", and the module's API
+comment already documents `replace` as "replace an existing notification if
+still open".
+
+Upstream status (checked 2026-12-08, nvim-notify `8701bec` = `origin/master`
+tip, no CHANGELOG in repo): `replace` still calls `vim.notify` and returns
+without pushing. Keep.
+
 ### `obsidian-alias-tostring.patch` — obsidian.nvim
 
 `lua/obsidian/note.lua`, `Note.from_lines`: the `aliases` branch concatenates

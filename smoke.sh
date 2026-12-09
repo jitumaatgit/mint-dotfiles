@@ -291,4 +291,19 @@ else
   echo "⏭  lazy.nvim plugins not installed; skipping nvim plugin patch check"
 fi
 
+# The patched replace fallback has one observable contract: a timer whose
+# notification was closed (tab closed) keeps rendering, instead of raising one
+# replace error per tick -- which this config's `vim.notify = nvim-notify`
+# wiring turns into a popup storm. `apply.sh --check` above only proves the
+# patch text is present, not that the path works.
+if [ -d "$LAZY_ROOT/nvim-notify" ] && [ -d "$LAZY_ROOT/pomo.nvim" ]; then
+  echo "🧪 Running nvim-notify replace regression test"
+  if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/tests/nvim_notify_replace_test.lua"; then
+    echo "🚫 nvim-notify replace regression test failed"
+    exit 1
+  fi
+else
+  echo "⏭  nvim-notify/pomo.nvim not installed; skipping replace regression test"
+fi
+
 echo "✅ Smoke test passed"
