@@ -41,6 +41,24 @@ needs opening:
    folder, frontmatter and template rules, and opens it. This is the same path a
    capture uses, so a cold start cannot produce a note without a `## Log`.
 
+The skeleton a new note is made from depends on the day: Monday to Friday
+`dailynote-template.md`, Saturday `saturday-dailynote-template.md`, Sunday
+`sunday-dailynote-template.md` (which leaves adderall out).
+The choice is made where the note is created. `note-capture.lua`'s
+`daily_template()` resolves it, is applied to obsidian.nvim's
+`daily_notes.template` before `client:today()` runs, and is what the verbatim
+fallback copies; `plugins/obsidian.lua` also redefines `:ObsidianToday` to
+apply it, so `<leader>nt`, `<leader>ny` and `<leader>nu` select the template
+of the day they open, not of today. `scripts/notes_made_today.py`, the vault's
+other creator, makes the same choice.
+
+Both templates begin with `# {DATE}{DayOfTheWeek}`. obsidian.nvim substitutes
+only its own `{{token}}` form, so `note-capture.lua` fills that heading in as
+`# 2026-11-30 Monday` right after the note is created — the same replacement
+`scripts/notes_made_today.py` performs. The placeholder is matched on any
+line, because obsidian writes the template body after the note's frontmatter;
+opening an older daily note that still carries it heals the heading.
+
 `nvim-daily-note` with no editor running starts one whose only job is the note,
 and it stays open: unlike the capture float, there is nothing to return to.
 With a shell it takes over the current terminal; otherwise it spawns a wezterm

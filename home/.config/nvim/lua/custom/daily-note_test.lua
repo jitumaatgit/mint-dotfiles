@@ -253,6 +253,58 @@ check("capture opens on the window already showing the note", vim.api.nvim_get_c
 
 core.daily_note_path = real_daily_note_path
 
+print("-- daily template by day of week")
+-- Pinned dates, so the checks mean the same thing whenever they run:
+-- 2026-11-27 was a Friday, 2026-11-28 a Saturday, 2026-11-29 a Sunday.
+-- Noon, so the +/- 24h of the offset commands cannot cross midnight.
+local friday = os.time({ year = 2026, month = 11, day = 27, hour = 12 })
+check("Friday gets the weekday template", core.daily_template(friday), "docs/50-templates/dailynote-template.md")
+check(
+  "Saturday gets the Saturday template",
+  core.daily_template(friday + 24 * 3600),
+  "docs/50-templates/saturday-dailynote-template.md"
+)
+check(
+  "Sunday gets the Sunday template",
+  core.daily_template(friday + 2 * 24 * 3600),
+  "docs/50-templates/sunday-dailynote-template.md"
+)
+check("nil means now and is not an error", type(core.daily_template()), "string")
+check("weekday template exists", vim.fn.filereadable(vim.fn.expand("~/notes/" .. core.daily_template(friday))), 1)
+check(
+  "Saturday template exists",
+  vim.fn.filereadable(vim.fn.expand("~/notes/" .. core.daily_template(friday + 24 * 3600))),
+  1
+)
+check(
+  "Sunday template exists",
+  vim.fn.filereadable(vim.fn.expand("~/notes/" .. core.daily_template(friday + 2 * 24 * 3600))),
+  1
+)
+
+print("-- daily heading substitution")
+check("Friday heading", core.daily_heading(friday), "2026-11-27 Friday")
+check("Saturday heading", core.daily_heading(friday + 24 * 3600), "2026-11-28 Saturday")
+check("Sunday heading", core.daily_heading(friday + 2 * 24 * 3600), "2026-11-29 Sunday")
+local heading_file = tmp .. "/heading.md"
+vim.fn.writefile({ "# {DATE}{DayOfTheWeek}", "## Summary" }, heading_file)
+check("placeholder heading is replaced", core.substitute_daily_heading(heading_file, friday), true)
+check("file heading uses the pinned date", read(heading_file)[1], "# 2026-11-27 Friday")
+check("heading substitution is idempotent", core.substitute_daily_heading(heading_file, friday), false)
+local fm_file = tmp .. "/frontmatter.md"
+vim.fn.writefile({ "---", 'id: "2026-11-28"', "---", "", "# {DATE}{DayOfTheWeek}", "## Summary" }, fm_file)
+check("heading after frontmatter is replaced", core.substitute_daily_heading(fm_file, friday + 24 * 3600), true)
+check("frontmatter survives substitution", read(fm_file)[1], "---")
+check("frontmatter heading uses the pinned date", read(fm_file)[5], "# 2026-11-28 Saturday")
+vim.cmd.edit(vim.fn.fnameescape(heading_file))
+vim.api.nvim_buf_set_lines(0, 0, 1, false, { "# {DATE}{DayOfTheWeek}" })
+check("loaded buffer heading is replaced", core.substitute_daily_heading(heading_file, friday + 24 * 3600), true)
+check("loaded buffer shows the pinned date", vim.api.nvim_buf_get_lines(0, 0, 1, false)[1], "# 2026-11-28 Saturday")
+check("loaded buffer write reaches disk", read(heading_file)[1], "# 2026-11-28 Saturday")
+local fallback_file = tmp .. "/fallback.md"
+check("fallback creator succeeds", core.ensure_file(fallback_file), true)
+check("fallback creator substitutes the heading", read(fallback_file)[1], "# " .. os.date("%Y-%m-%d %A"))
+
 print("-- setup")
 vim.g.mapleader = " "
 M.setup()

@@ -71,6 +71,92 @@ function M.daily_note_path()
   return string.format("%s/%s/%s.md", vim.fn.expand(VAULT), DAILY_SUBDIR, os.date(DAILY_FORMAT))
 end
 
+--- The daily-note skeleton for the day of `ts` (epoch seconds; nil = now):
+--- Saturday and Sunday have their own templates, the weekday one otherwise.
+---
+--- Both creation paths need it -- obsidian.nvim reads
+--- `daily_notes.template` from its options when it makes the note, and the
+--- verbatim fallback in M.ensure_file copies the file directly -- so this is
+--- the one place the weekday/weekend split is decided. The instant
+--- arithmetic is obsidian.nvim's own `Client.daily` shape, so an offset
+--- command (`:ObsidianToday -1`, `:ObsidianToday 1`) selects the template
+--- of the day it opens, not of today.
+---@param ts integer|nil
+---@return string template vault path
+function M.daily_template(ts)
+  local wday = os.date("*t", ts or os.time()).wday
+  if wday == 7 then
+    return "docs/50-templates/saturday-dailynote-template.md"
+  elseif wday == 1 then
+    return "docs/50-templates/sunday-dailynote-template.md"
+  end
+  return "docs/50-templates/dailynote-template.md"
+end
+
+--- Point obsidian.nvim's next daily-note creation at the right skeleton.
+---
+--- A no-op when the plugin is not loaded; the M.ensure_file fallback then
+--- creates the note from M.daily_template() directly, so an unloaded plugin
+--- cannot produce a weekday note on a Saturday either.
+---@param ts integer|nil
+function M.apply_daily_template(ts)
+  local obsidian = package.loaded["obsidian"]
+  if obsidian and obsidian.get_client then
+    obsidian.get_client().opts.daily_notes.template = M.daily_template(ts)
+  end
+end
+
+--- The heading written into a newly created daily note.
+---@param ts integer|nil
+---@return string
+function M.daily_heading(ts)
+  return os.date("%Y-%m-%d %A", ts or os.time())
+end
+
+--- Replace the template's literal heading placeholder in a newly created note.
+--- Obsidian.nvim substitutes only {{token}} forms, while these vault templates
+--- use the Python-compatible {DATE}/{DayOfTheWeek} pair.
+---@param path string
+---@param ts integer|nil
+---@return boolean changed
+function M.substitute_daily_heading(path, ts)
+  local buf = M.buffer_for(path)
+  local lines
+  if buf then
+    lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+  elseif vim.fn.filereadable(path) == 1 then
+    lines = vim.fn.readfile(path)
+  else
+    return false
+  end
+
+  -- The placeholder is the template's first line, but obsidian.nvim saves the
+  -- template body after the note's frontmatter, so it can be anywhere in the
+  -- file. Mirror the Python backfill, which replaces the first match on any
+  -- line.
+  local idx
+  for i, line in ipairs(lines) do
+    if line == "# {DATE}{DayOfTheWeek}" then
+      idx = i
+      break
+    end
+  end
+  if idx == nil then
+    return false
+  end
+
+  lines[idx] = "# " .. M.daily_heading(ts)
+  if buf then
+    vim.api.nvim_buf_set_lines(buf, idx - 1, idx, false, { lines[idx] })
+    vim.api.nvim_buf_call(buf, function()
+      vim.cmd("silent write")
+    end)
+  else
+    vim.fn.writefile(lines, path)
+  end
+  return true
+end
+
 --- Create `path` when it does not exist yet.
 ---
 --- Prefers obsidian.nvim, which applies the vault's folder, frontmatter and
