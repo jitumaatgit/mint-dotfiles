@@ -81,11 +81,28 @@ feed("<C-s>")
 feed("<C-s>")
 check("repeated saves coalesce under the same label", tape(), "<C-s>×2")
 
+-- Tern's terminal reports chords through the kitty / modifyOtherKeys
+-- protocol, so nvim sees Ctrl-s as K_SPECIAL KS_MODIFIER ctrl 'S' -- the form
+-- that used to reach the tape as `<80> ü<C-s>S`. It is one key.
+scratch()
+local modified_save = string.char(128, 252, 4, 83)
+check("the terminal's encoding really is the modified key", vim.fn.keytrans(modified_save), "<C-S>")
+vim.api.nvim_feedkeys(modified_save, "xt", false)
+vim.wait(60)
+check("a terminal-encoded save renders as one token", tape(), "<C-s>")
+
 print("-- a save pressed while typing")
 scratch()
 feed("ciwXYZ<C-s>")
 check("insert marker stays while the text is typed", tape_in_insert(), "ciw ⟨ins⟩")
 check("the save names the insert exit", tape(), "ciw <C-s>")
+
+scratch()
+-- The typing and the save must be one batch: a drained typeahead leaves insert
+-- mode before the next feed.
+vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("ciwXYZ", true, false, true) .. modified_save, "xt", false)
+vim.wait(60)
+check("a terminal-encoded save names the insert exit too", tape(), "ciw <C-s>")
 
 print("-- commands that already segmented correctly")
 scratch()

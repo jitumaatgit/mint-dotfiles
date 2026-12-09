@@ -333,18 +333,38 @@ local function next_mode(raw, mode)
 end
 
 --- UTF-8 aware chunks: one entry per typed key.
+---
+--- One typed key is not always one byte, and not always UTF-8: nvim encodes a
+--- special key (an arrow, a <Cmd> mapping's key, or any chord a terminal
+--- reports through the kitty / modifyOtherKeys protocol) as a K_SPECIAL
+--- sequence -- Ctrl-s arrives as 0x80 0xfc 0x04 'S'. The byte after K_SPECIAL
+--- says how long it is, and KS_MODIFIER (0xfc) prefixes a mask and the key
+--- itself. Reading that 0xfc as a UTF-8 lead swallowed the rest of the key,
+--- which is how one save reached the tape as `<80> ü<C-d>S`.
+local function key_size(text, i)
+  local byte = text:byte(i)
+  if byte == 0x80 then
+    if text:byte(i + 1) == 0xfc and text:byte(i + 3) == 0x80 then
+      return 3 + key_size(text, i + 3) -- <mods> in front of a special key
+    end
+    return text:byte(i + 1) == 0xfc and 4 or 3
+  end
+  if byte >= 0xF0 then
+    return 4
+  end
+  if byte >= 0xE0 then
+    return 3
+  end
+  if byte >= 0xC0 then
+    return 2
+  end
+  return 1
+end
+
 local function chunks(text)
   local out, i = {}, 1
   while i <= #text do
-    local byte = text:byte(i)
-    local size = 1
-    if byte >= 0xF0 then
-      size = 4
-    elseif byte >= 0xE0 then
-      size = 3
-    elseif byte >= 0xC0 then
-      size = 2
-    end
+    local size = math.min(key_size(text, i), #text - i + 1)
     out[#out + 1] = text:sub(i, i + size - 1)
     i = i + size
   end
