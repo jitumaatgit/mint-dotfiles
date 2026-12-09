@@ -297,6 +297,34 @@ for _, day in ipairs({ friday, friday + 24 * 3600, friday + 2 * 24 * 3600 }) do
   check("one 'group tangents by goal' task in " .. template, count, 1)
 end
 
+print("-- apply_daily_template hands obsidian an absolute path")
+-- obsidian.nvim's resolve_template falls back to Path:new(name), which is
+-- resolved against the *process cwd*, so a vault-relative name only resolves
+-- when nvim starts inside ~/notes. Stubbing the client is the only way to pin
+-- this headlessly: without it a tidy-up back to M.daily_template(ts) restores
+-- the cwd bug with every other check still green.
+local stub_client = { opts = { daily_notes = {} } }
+package.loaded["obsidian"] = {
+  get_client = function()
+    return stub_client
+  end,
+}
+local function applied_template(ts)
+  core.apply_daily_template(ts)
+  return stub_client.opts.daily_notes.template
+end
+for _, case in ipairs({
+  { friday,                 "dailynote-template.md" },
+  { friday + 24 * 3600,     "saturday-dailynote-template.md" },
+  { friday + 2 * 24 * 3600, "sunday-dailynote-template.md" },
+}) do
+  local got = applied_template(case[1])
+  check("the " .. case[2] .. " template is absolute", vim.startswith(got, "/"), true)
+  check("the " .. case[2] .. " template is the vault copy", got,
+    vim.fn.expand("~/notes/docs/50-templates/" .. case[2]))
+end
+package.loaded["obsidian"] = nil
+
 print("-- daily heading substitution")
 check("Friday heading", core.daily_heading(friday), "2026-11-27 Friday")
 check("Saturday heading", core.daily_heading(friday + 24 * 3600), "2026-11-28 Saturday")

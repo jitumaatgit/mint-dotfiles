@@ -98,11 +98,19 @@ end
 --- A no-op when the plugin is not loaded; the M.ensure_file fallback then
 --- creates the note from M.daily_template() directly, so an unloaded plugin
 --- cannot produce a weekday note on a Saturday either.
+---
+--- The path is absolute on purpose. obsidian.nvim's `resolve_template`
+--- (templates.lua) tries `<templates_dir>/<name>` and then `Path:new(<name>)`
+--- -- and that second candidate is resolved against the *process cwd*, not the
+--- workspace. A vault-relative name therefore only worked when nvim was
+--- started inside ~/notes; from $HOME `:ObsidianToday 1` died with
+--- "Template 'docs/50-templates/...' not found".
 ---@param ts integer|nil
 function M.apply_daily_template(ts)
   local obsidian = package.loaded["obsidian"]
   if obsidian and obsidian.get_client then
-    obsidian.get_client().opts.daily_notes.template = M.daily_template(ts)
+    obsidian.get_client().opts.daily_notes.template =
+        vim.fn.expand(VAULT .. "/" .. M.daily_template(ts))
   end
 end
 

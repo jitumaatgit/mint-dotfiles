@@ -28,7 +28,10 @@ return {
       date_format = "%Y/%m/%Y-%m-%d",
       alias_format = "%B %-d, %Y",
       default_tags = { "daily-notes" },
-      template = "docs/50-templates/dailynote-template.md",
+      -- Absolute: obsidian.nvim's resolve_template falls back to a cwd-relative
+      -- path, so a vault-relative name only resolved when nvim started inside
+      -- ~/notes. apply_daily_template() overwrites this per weekday/weekend.
+      template = vim.fn.expand("~/notes/docs/50-templates/dailynote-template.md"),
     },
     completion = {
       nvim_cmp = true,
