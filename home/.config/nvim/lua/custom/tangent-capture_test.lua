@@ -106,10 +106,19 @@ end
 -- extractor's `^[-*]\s+\S` grouping would drop the whole tangent).
 local oneliner = M.bullet(string.rep("word ", 21):gsub(" %s*$", "")) -- 104 chars
 check("single line reflow never leaves an empty bullet", oneliner[1] ~= "-", true)
+check("single line reflow starts the bullet with a word", oneliner[1]:match("^%- word") ~= nil, true)
 check("single line reflow still ends with the stamp",
   oneliner[#oneliner]:match("%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil, true)
+check("single line reflow keeps a word before the stamp", oneliner[#oneliner]:match("^  %a.* %(") ~= nil, true)
 for _, line in ipairs(oneliner) do
   check("single line reflow keeps lines within textwidth", #line <= 120, true)
+end
+local longline = M.bullet(string.rep("word ", 50):gsub(" %s*$", "")) -- 249 chars
+check("a very long single line wraps over several lines", #longline > 2, true)
+check("the long single line still ends with the stamp",
+  longline[#longline]:match("%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil, true)
+for _, line in ipairs(longline) do
+  check("long single line keeps lines within textwidth", #line <= 120, true)
 end
 
 vim.o.textwidth = 0
