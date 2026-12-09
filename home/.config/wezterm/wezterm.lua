@@ -26,7 +26,7 @@ config.default_prog = { "zsh", "-l" }
 --   "JetBrains Mono"                -> no font file (built-in placeholder)
 --   "JetBrainsMono Nerd Font Mono"  -> JetBrainsMonoNerdFontMono-Regular.ttf
 config.font = wezterm.font_with_fallback({
-	"CaskaydiaCove NF",
+	"Maple Mono NF",
 	"JetBrainsMono Nerd Font Mono",
 })
 config.enable_kitty_keyboard = true
