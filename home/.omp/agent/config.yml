@@ -41,6 +41,7 @@ retry:
   modelFallback: true
   fallbackChains:
     web:
+      - web/firecrawl
       - web/mojeek
       - web/ecosia
       - web/startpage
