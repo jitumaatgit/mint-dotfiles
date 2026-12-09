@@ -122,7 +122,7 @@ return {
         vim.cmd("ObsidianExtractNote")
       end,
       desc = "Extract note from current line",
-      mode = "n"
+      mode = "n",
     },
   },
   config = function(_, opts)
@@ -139,6 +139,37 @@ return {
       end
       client:follow_link_async(nil, opts)
     end, { nargs = "?", desc = "Follow link (with weekly note support)" })
+
+    -- The plugin's :ObsidianToday, redefined for the weekday/weekend daily
+    -- note split: obsidian.nvim reads `daily_notes.template` from its options
+    -- when it creates the note, so pointing it at the skeleton of the day
+    -- being opened covers <leader>nt, <leader>ny, <leader>nu and a manual
+    -- :ObsidianToday in one place. The rest mirrors the upstream command.
+    vim.api.nvim_create_user_command("ObsidianToday", function(data)
+      local offset_days = 0
+      local arg = string.gsub(data.args or "", "%s", "")
+      if string.len(arg) > 0 then
+        local offset = tonumber(arg)
+        if offset == nil then
+          require("obsidian.log").err("Invalid argument, expected an integer offset")
+          return
+        end
+        offset_days = offset
+      end
+      local core = require("custom.note-capture")
+      -- Calendar days, not ±86400: from 00:30 on a fall-back day a day is 25
+      -- hours long, and the naive step reopens today's note.
+      local ts = core.daily_timestamp(offset_days)
+      core.apply_daily_template(ts)
+      local client = require("obsidian").get_client()
+      -- `Client.daily(offset)` computes `os.time() + offset * 86400`
+      -- (client.lua), so it carries the same DST bug; `_daily(ts)` takes the
+      -- timestamp this config resolved. The public call stays as the fallback
+      -- for a plugin version that renames the private one.
+      local note = client._daily and client:_daily(ts) or client:daily(offset_days)
+      core.render_daily_note(tostring(note.path), ts)
+      client:open_note(note)
+    end, { nargs = "?", desc = "Open today's daily note" })
     vim.api.nvim_create_autocmd("FileType", {
       pattern = "markdown",
       callback = function(ev)
