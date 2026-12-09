@@ -64,6 +64,7 @@ end
 
 print("-- bullet formatting")
 vim.g.tangent_parking_lot_path = nil
+vim.o.textwidth = 120
 vim.g.tangent_timestamp = 1
 check(
   "local stamp format",
@@ -81,10 +82,29 @@ check("timestamp can be turned off with 0", M.bullet("plain")[1], "- plain")
 vim.g.tangent_timestamp = nil
 
 local multi = M.bullet("first\nsecond\nthird")
-check("first line is the bullet", multi[1]:match("^%- first %(") ~= nil, true)
+check("first line keeps the bullet start", multi[1], "- first")
 check("continuation is indented two spaces", multi[2], "  second")
 check("all lines kept", #multi, 3)
+check(
+  "stamp ends the entry on its last line",
+  multi[3]:match("^  third %(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil,
+  true
+)
+check("no stamp on the first line", multi[1]:find("%s%("), nil)
 check("trailing blank continuation dropped", #M.bullet("first\n\n\n"), 1)
+
+local full = string.rep("word ", 23):gsub(" %s*$", "") -- 114 chars: too full for the stamp
+local wrapped = M.bullet("earlier\n" .. full)
+check("overflowing stamp reflows the last line", #wrapped > 2, true)
+check("stamp still closes the entry", wrapped[#wrapped]:match("%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil, true)
+for _, line in ipairs(wrapped) do
+  check("reflow keeps lines within textwidth", #line <= 120, true)
+end
+
+vim.o.textwidth = 0
+check("no wrap convention: stamp stays on the line",
+  M.bullet("a\n" .. full)[2]:match("%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil, true)
+vim.o.textwidth = 120
 
 print("-- insert point")
 local daily = {
@@ -136,7 +156,8 @@ vim.g.tangent_parking_lot_path = target
 check("first append reports the path", M.append("first thought"), target)
 local lines = read(target)
 check("section heading written", index_of(lines, "## Tangent Parking Lot") ~= nil, true)
-check("first thought written after the heading", index_of(lines, "## Tangent Parking Lot") < index_of(lines, "^%- first thought %("), true)
+check("first thought written after the heading",
+  index_of(lines, "## Tangent Parking Lot") < index_of(lines, "^%- first thought %("), true)
 local count = #lines
 check("blank input is a no-op", M.append("   "), nil)
 check("blank input wrote nothing", #read(target), count)
@@ -187,7 +208,8 @@ check("buffer wiped when hidden", vim.bo.bufhidden, "wipe")
 press("<Esc>")
 check("cancel returns to the note", vim.api.nvim_get_current_buf(), before.buf)
 check("cancel returns to the original window", vim.api.nvim_get_current_win(), before.win)
-check("cursor untouched", joined({ vim.api.nvim_win_get_cursor(0)[1], vim.api.nvim_win_get_cursor(0)[2] }, ":"), before.cursor)
+check("cursor untouched", joined({ vim.api.nvim_win_get_cursor(0)[1], vim.api.nvim_win_get_cursor(0)[2] }, ":"),
+  before.cursor)
 -- Closing a float does not clear insert mode by itself, and the note underneath
 -- would start swallowing keystrokes. stopinsert() is deferred, so give it the
 -- chance to land before asking.
@@ -215,11 +237,13 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, { "a real tangent" })
 press("<CR>")
 check("save returns to the note", vim.api.nvim_get_current_buf(), before.buf)
 check("save returns to the original window", vim.api.nvim_get_current_win(), before.win)
-check("save leaves the cursor alone", joined({ vim.api.nvim_win_get_cursor(0)[1], vim.api.nvim_win_get_cursor(0)[2] }, ":"), "2:0")
+check("save leaves the cursor alone",
+  joined({ vim.api.nvim_win_get_cursor(0)[1], vim.api.nvim_win_get_cursor(0)[2] }, ":"), "2:0")
 check("save leaves the buffer untouched", joined(vim.api.nvim_buf_get_lines(0, 0, -1, false)), before.lines)
 lines = read(saved)
 check("tangent written", index_of(lines, "^%- a real tangent %(") ~= nil, true)
-check("tangent lands before the next heading", index_of(lines, "^%- a real tangent %(") < index_of(lines, "## Later"), true)
+check("tangent lands before the next heading", index_of(lines, "^%- a real tangent %(") < index_of(lines, "## Later"),
+  true)
 vim.wait(200, function()
   return vim.fn.mode() == "n"
 end)

@@ -216,9 +216,11 @@ end
 
 --- The markdown lines one entry occupies.
 ---
---- `prefix` is what the first line starts with and `suffix` what it ends with;
---- pasted multi-line text continues as an indented sub-line, which is the
---- shape existing entries in this vault use.
+--- `prefix` starts the first line and `suffix` ends the entry: it goes on the
+--- last non-blank line, which is reflowed onto further indented lines when the
+--- stamp would otherwise run past `textwidth`. Pasted multi-line text
+--- continues as an indented sub-line, which is the shape existing entries in
+--- this vault use.
 ---@param text string
 ---@param prefix string
 ---@param suffix string?
@@ -232,12 +234,52 @@ function M.bullet_lines(text, prefix, suffix)
   local out = {}
   for i, line in ipairs(lines) do
     if i == 1 then
-      out[i] = prefix .. line .. (suffix or "")
+      out[i] = prefix .. line
     elseif line:match("^%s*$") then
       out[i] = ""
     else
       out[i] = "  " .. line
     end
+  end
+
+  if not suffix or suffix == "" then
+    return out
+  end
+
+  -- A captured thought hard-wraps at 'textwidth' while it is typed, so its
+  -- first line is usually full. The stamp marks the end of the entry, not the
+  -- end of its first wrapped line: it ends the last non-blank line, which is
+  -- reflowed if the stamp would push it past 'textwidth'.
+  local last = #out
+  while last > 1 and out[last]:match("^%s*$") do
+    last = last - 1
+  end
+  local width = vim.o.textwidth
+  out[last] = out[last] .. suffix
+  if width <= 0 or #out[last] <= width then
+    return out
+  end
+
+  -- Fill from the right so the stamp shares the last line with the words that
+  -- end the thought instead of being left alone on a short line.
+  local indent = last == 1 and "" or "  "
+  local words = vim.split(out[last]:gsub("^%s+", ""), "%s+", { trimempty = true })
+  table.remove(out, last)
+  local built = {}
+  local cur, budget = "", width - #indent
+  for i = #words, 1, -1 do
+    local candidate = cur == "" and words[i] or (words[i] .. " " .. cur)
+    if cur ~= "" and #candidate > budget then
+      table.insert(built, 1, "  " .. cur)
+      budget = width - 2
+      cur = words[i]
+    else
+      cur = candidate
+    end
+  end
+  table.insert(built, 1, indent .. cur)
+  for i, line in ipairs(built) do
+    table.insert(out, last + i - 1, line)
   end
   return out
 end

@@ -60,9 +60,11 @@ end
 
 --- The markdown lines one tangent occupies.
 ---
---- A single line becomes a bullet with a trailing `(YYYY-MM-DD HH:MM)` stamp;
---- pasted multi-line text continues as an indented sub-line, which is how the
---- vault's existing tangents with a second thought are written.
+--- The `(YYYY-MM-DD HH:MM)` stamp ends the entry, not its first wrapped line:
+--- it goes on the last non-blank line, reflowed onto further indented lines
+--- when it would run past `textwidth`. Pasted multi-line text continues as an
+--- indented sub-line, which is how the vault's existing tangents with a second
+--- thought are written.
 ---@param text string
 ---@return string[]
 function M.bullet(text)
