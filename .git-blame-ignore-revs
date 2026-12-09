@@ -8,3 +8,6 @@
 
 # chore: store every text file as LF and pin it with .gitattributes
 ede2d948954f6212abea848ddadf80d1d4d6bcc4
+
+# chore: normalize the last three CRLF blobs
+c019ce2cfcd0c0053f8ccc03dbfafd1adb84ee75
