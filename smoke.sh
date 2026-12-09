@@ -65,6 +65,16 @@ if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom
   exit 1
 fi
 
+# The weekly note is generated once and then only opened, so the only way it
+# gains a new checklist item is a retrofit on open. This pins both halves: a
+# fresh note carries the "create daily notes for the next 7 days" task once,
+# and opening it (fresh or old) never adds a second copy.
+echo "🧪 Running weekly-note self-check"
+if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom/weekly-note_test.lua"; then
+  echo "🚫 weekly-note self-check failed"
+  exit 1
+fi
+
 # A generated note's `@due({date} HH:MM)` is read by checkmate-due-notify, whose
 # comparison and dedup rules decide when a task alerts. --dry-run skips the
 # state write and main() reads the real clock, so the alert-once rule for a

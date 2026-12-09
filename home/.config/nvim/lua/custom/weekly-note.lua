@@ -481,6 +481,79 @@ local function collect_incomplete_tasks(daily_cache, week_dates)
   return groups
 end
 
+-- Every weekly note carries one task telling the reader to build the coming
+-- week's daily notes, so the week's tasks can be placed ahead of time. The
+-- label is also the detector: an item already ticked off means the work is
+-- done, not that a second copy is due.
+local DAILY_NOTES_TASK = "- [ ] create daily notes for the next 7 days so the week's tasks can be placed ahead of time"
+local DAILY_NOTES_TASK_PATTERN = "^%s*[-*+] %[[ x]%]%s+create daily notes for the next 7 days"
+
+-- Heading line index and the index of the next H2 (or #lines + 1) for
+-- `## name`, or nil when the note has no such section.
+local function find_section(lines, name)
+  local heading = "## " .. name
+  for i, l in ipairs(lines) do
+    if l == heading then
+      local stop = #lines + 1
+      for j = i + 1, #lines do
+        if lines[j]:match("^## ") then
+          stop = j
+          break
+        end
+      end
+      return i, stop
+    end
+  end
+  return nil
+end
+
+-- Insert `line` under `## name`: after the section's last checkbox with
+-- `after_tasks` (a plain list), otherwise right after the heading's intro line
+-- so it never lands inside someone else's subsection.
+local function insert_in_section(lines, name, line, after_tasks)
+  local start, stop = find_section(lines, name)
+  if not start then
+    return false
+  end
+  local anchor = start
+  if after_tasks then
+    for i = start + 1, stop - 1 do
+      if lines[i]:match("^%s*[-*+] %[") then
+        anchor = i
+      end
+    end
+  end
+  if anchor == start then
+    for i = start + 1, stop - 1 do
+      if lines[i] == "" then
+        anchor = i
+        break
+      end
+    end
+  end
+  table.insert(lines, anchor + 1, line)
+  return true
+end
+
+-- Add the task unless the note already has it, checked or not. Safe to run on
+-- every open: it is a no-op once the item exists.
+function M.ensure_daily_notes_task(content)
+  local lines = vim.split(content, "\n", { plain = true })
+  for _, line in ipairs(lines) do
+    if line:lower():match(DAILY_NOTES_TASK_PATTERN) then
+      return content
+    end
+  end
+  -- Older notes still call this section Startup; essential notes have neither
+  -- it nor Workflow, so Planned Tasks is their workflow list.
+  if not (insert_in_section(lines, "Workflow", DAILY_NOTES_TASK, true)
+        or insert_in_section(lines, "Startup", DAILY_NOTES_TASK, true)
+        or insert_in_section(lines, "Planned Tasks", DAILY_NOTES_TASK, false)) then
+    return content
+  end
+  return table.concat(lines, "\n")
+end
+
 local function generate_weekly_note_content(iso_data, week_dates, mode)
   local lines = {}
   local essential = mode == "essential"
@@ -691,13 +764,29 @@ function M.create_weekly_note(opts)
 
 	local file = io.open(filepath, "r")
 	if file then
+    local existing = file:read("*a")
+    -- Retrofit the setup task into notes written before it existed. An open
+    -- buffer with unsaved edits wins: writing the file now would be undone by
+    -- its next save, so leave the disk alone and let the next open add it.
+    local buf = vim.fn.bufnr(filepath)
+    local dirty = buf ~= -1 and vim.api.nvim_get_option_value("modified", { buf = buf })
+    if not dirty then
+      local updated = M.ensure_daily_notes_task(existing)
+      if updated ~= existing then
+        local out = io.open(filepath, "w")
+        if out then
+          out:write(updated)
+          out:close()
+        end
+      end
+    end
 		file:close()
 		vim.cmd("edit " .. filepath)
 		return
 	end
 
 	local week_dates = get_week_dates(iso_data)
-	local content = generate_weekly_note_content(iso_data, week_dates, opts and opts.mode)
+  local content = M.ensure_daily_notes_task(generate_weekly_note_content(iso_data, week_dates, opts and opts.mode))
 
 	file = io.open(filepath, "w")
 	if file then
