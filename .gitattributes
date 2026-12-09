@@ -1,0 +1,5 @@
+# This config is deployed on Linux only: every text file is LF in the repo and
+# in the working tree. Added after 65 files reached the repo CRLF-encoded (they
+# came in from a Windows-side copy), which turned every edit into a whole-file
+# diff. `text=auto` leaves genuinely binary files alone.
+* text=auto eol=lf
