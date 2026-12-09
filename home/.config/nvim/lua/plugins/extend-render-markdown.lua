@@ -103,6 +103,14 @@ return {
       -- Turn on / off list bullet rendering
       enabled = true,
     },
+    code = {
+      -- Keep the ``` fence lines and info string visible instead of concealing them.
+      conceal_delimiters = false,
+      -- Don't replace the opening fence line with a language header overlay.
+      language = false,
+      -- 'hide' conceals the fence lines; 'none' leaves them as written.
+      border = "none",
+    },
     checkbox = {
       -- Turn on / off checkbox state rendering
       enabled = false,
