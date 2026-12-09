@@ -322,14 +322,14 @@ modelPresets:
       commit: opencode-go/mimo-v2.6-flash:high
       tiny: opencode-go/mimo-v2.6-flash:high
       memory: opencode-go/gpt-6-luna:auto
-      slow: opencode-go/step-5-preview-free:xhigh
-      plan: opencode-go/step-5-preview-free
-      advisor: opencode-go/step-5-preview-free:medium
+      slow: opencode-go/subq-savant-1.4-free:xhigh
+      plan: opencode-go/subq-savant-1.4-free
+      advisor: opencode-go/subq-savant-1.4-free:medium
       judge: opencode-go/jev-1.14
-      vision: opencode-go/step-5-preview-free:auto
+      vision: opencode-go/subq-savant-1.4-free:auto
       web: web/exa
       image: openrouter/google/gemini-3-pro-image-preview
-      default: opencode-go/step-5-preview-free
+      default: opencode-go/subq-savant-1.4-free
       FREE: opencode-go/subq-savant-1.4-free:high
     defaultThinkingLevel: auto
   opcgoflashcache:
@@ -338,7 +338,7 @@ modelPresets:
       advisor: opencode-go/deepseek-v4.1-flash:auto
       judge: opencode-go/jev-1.14
       web: web/exa
-      FREE: opencode-go/cat-jam-free:auto
+      FREE: opencode-go/subq-savant-1.4-free:high
       vision: opencode-go/subq-savant-1.4-free:auto
       commit: opencode-go/deepseek-v4.1-flash:auto
       tiny: opencode-go/deepseek-v4.1-flash:auto
