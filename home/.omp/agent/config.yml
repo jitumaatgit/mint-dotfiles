@@ -10,8 +10,8 @@ modelRoles:
   default: opencode-go/deepseek-v4.1-flash
   slow: opencode-go/deepseek-v4.1-flash:max
   smol: opencode-go/deepseek-v4.1-flash:low
-  FREE: opencode-go/hungerg-free:high
-  vision: opencode-go/hungerg-free:auto
+  FREE: opencode-go/subq-savant-1.4-free:high
+  vision: opencode-go/subq-savant-1.4-free:auto
 symbolPreset: nerd
 theme:
   dark: dark-catppuccin
@@ -50,7 +50,7 @@ retry:
       - fcm-router/fcm
     task:
       - fcm-router/fcm
-      - opencode-go/hungerg-free
+      - opencode-go/subq-savant-1.4-free
     commit:
       - fcm-router/fcm
       - opencode-go/mimo-v2.6-flash
@@ -58,12 +58,12 @@ retry:
       - opencode-go/mimo-v2.6-flash
     memory:
       - fcm-router/fcm
-      - opencode-go/hungerg-free
+      - opencode-go/subq-savant-1.4-free
     slow:
       - fcm-router/fcm
     advisor:
       - fcm-router/fcm
-      - opencode-go/hungerg-free
+      - opencode-go/subq-savant-1.4-free
     default:
       - fcm-router/fcm
       - opencode-go/beam-free
@@ -73,7 +73,7 @@ retry:
     image: []
     FREE:
       - fcm-router/fcm
-      - opencode-go/hungerg-free
+      - opencode-go/subq-savant-1.4-free
     plan:
       - fcm-router/fcm
   usageAwareFallback: false
@@ -330,6 +330,7 @@ modelPresets:
       web: web/exa
       image: openrouter/google/gemini-3-pro-image-preview
       default: opencode-go/step-5-preview-free
+      FREE: opencode-go/subq-savant-1.4-free:high
     defaultThinkingLevel: auto
   opcgoflashcache:
     modelRoles:
@@ -338,7 +339,7 @@ modelPresets:
       judge: opencode-go/jev-1.14
       web: web/exa
       FREE: opencode-go/cat-jam-free:auto
-      vision: opencode-go/hungerg-free:auto
+      vision: opencode-go/subq-savant-1.4-free:auto
       commit: opencode-go/deepseek-v4.1-flash:auto
       tiny: opencode-go/deepseek-v4.1-flash:auto
       memory: opencode-go/deepseek-v4.1-flash:auto
