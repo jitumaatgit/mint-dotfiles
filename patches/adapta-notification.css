@@ -1,0 +1,23 @@
+/* Adapta-Nokto - notification font size
+ * ====================================
+ *
+ * MANAGED ARTIFACT. Do not edit the copy inside the theme directory.
+ * Edit this file, then re-run:
+ *
+ *     THEME_DIR=$HOME/.themes/Adapta-Nokto PAYLOAD=patches/adapta-notification.css \
+ *         patches/apply-cinnamon6-override.sh
+ *
+ * The applier wraps this block in its sentinel markers and --check reports
+ * whether the live stylesheet is in sync. Same reason as cinnamon6-override.css:
+ * Cinnamon loads exactly one theme stylesheet and has no user override, and the
+ * theme directory is excluded from home-git, so a hand-edit there is lost on the
+ * next theme re-download.
+ *
+ * Adapta leaves font-size unset on #notification, so Cinnamon's stock 10pt
+ * applies. 11pt matches the Chicago95 payload's bump, so notification text is
+ * the same size whichever of the two themes is selected. The id spelling is
+ * required: a bare .notification rule loses to the theme's #notification.
+ */
+
+#notification {
+  font-size: 11pt; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply (or re-apply) the Chicago95 Cinnamon 6.x selector override.
+# Apply (or re-apply) a managed stylesheet override for a Cinnamon theme.
 #
 # Cinnamon has no user stylesheet override, so these rules must live inside the
 # theme's own stylesheet. This script keeps a versioned copy in the repo and
@@ -13,28 +13,37 @@
 #   --revert   remove the managed block, restoring upstream's stylesheet
 #   --status   print the current state, always exit 0
 #
+# Payload and theme default to the Chicago95 port. Override both together to
+# manage another theme's stylesheet:
+#   THEME_DIR=$HOME/.themes/Adapta-Nokto PAYLOAD=patches/adapta-notification.css \
+#     patches/apply-cinnamon6-override.sh
+#
 # After changing the stylesheet, reload the shell without logging out:
 #   gsettings set org.cinnamon.theme name 'Adapta-Nokto'
 #   gsettings set org.cinnamon.theme name 'Chicago95'
 
 set -euo pipefail
 
-THEME_DIR="${CHICAGO95_THEME_DIR:-$HOME/.themes/Chicago95}"
+THEME_DIR="${THEME_DIR:-${CHICAGO95_THEME_DIR:-$HOME/.themes/Chicago95}}"
 STYLESHEET="$THEME_DIR/cinnamon/cinnamon.css"
-PAYLOAD="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cinnamon6-override.css"
+PAYLOAD="${PAYLOAD:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cinnamon6-override.css}"
 
 BEGIN_MARK="/* >>> cinnamon6-override BEGIN - managed, do not edit in place >>> */"
 END_MARK="/* <<< cinnamon6-override END <<< */"
 
 # The block appended by hand before this script existed. It has no sentinel, so
 # the only way to retire it is to match a line unique to it. Deliberately not
-# matched on the '#' rule, which the theme's own header also uses.
-LEGACY_MARK="* Cinnamon 6.x menu applet"
+# matched on the '#' rule, which the theme's own header also uses. Only the
+# Chicago95 payload ever had one; other payloads start from a clean stylesheet.
+LEGACY_MARK=""
+if [ "$(basename "$PAYLOAD")" = cinnamon6-override.css ]; then
+  LEGACY_MARK="* Cinnamon 6.x menu applet"
+fi
 
 log()  { printf '%s\n' "$*"; }
 fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '3,16p' "${BASH_SOURCE[0]}" | sed 's/^#\{1,\} \{0,1\}//'; }
+usage() { sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^#\{1,\} \{0,1\}//'; }
 
 # Emits exactly the managed block's contents, markers excluded.
 extract_block() {
@@ -52,7 +61,7 @@ strip_all() {
     index($0, b) { skip = 1; next }
     index($0, e) { skip = 0; next }
     skip         { next }
-    index($0, l) { exit }
+    l != "" && index($0, l) { exit }
     { print }
   ' "$STYLESHEET"
 }
@@ -63,7 +72,7 @@ stylesheet_state() {
 
   if grep -qF "$BEGIN_MARK" "$STYLESHEET" 2>/dev/null; then has_begin=1; fi
   if grep -qF "$END_MARK"   "$STYLESHEET" 2>/dev/null; then has_end=1; fi
-  if grep -qF "$LEGACY_MARK" "$STYLESHEET" 2>/dev/null; then legacy=1; fi
+  if [ -n "$LEGACY_MARK" ] && grep -qF "$LEGACY_MARK" "$STYLESHEET" 2>/dev/null; then legacy=1; fi
 
   if [ "$has_begin" -ne "$has_end" ]; then
     fail "markers are unbalanced in $STYLESHEET (BEGIN=$has_begin END=$has_end); refusing to touch it"
@@ -115,8 +124,8 @@ apply() {
   rm -f "$STYLESHEET.bak-cinnamon6"
 
   log "applied to $STYLESHEET"
-  log "reload the shell: gsettings set org.cinnamon.theme name 'Adapta-Nokto' && \\"
-  log "                gsettings set org.cinnamon.theme name 'Chicago95'"
+  log "reload the shell: select the other theme, then yours again"
+  log "                 (gsettings set org.cinnamon.theme name ...)"
 }
 
 check() {
