@@ -216,11 +216,11 @@ end
 
 --- The markdown lines one entry occupies.
 ---
---- `prefix` starts the first line and `suffix` ends the entry: it goes on the
---- last non-blank line, which is reflowed onto further indented lines when the
---- stamp would otherwise run past `textwidth`. Pasted multi-line text
---- continues as an indented sub-line, which is the shape existing entries in
---- this vault use.
+--- `prefix` starts the first line and `suffix` ends the entry on its last
+--- non-blank line. Either can push a line past `textwidth`, so any entry that
+--- still has a line over the limit is rewrapped onto indented continuation
+--- lines; pasted multi-line text keeps that shape, which is how existing
+--- entries in this vault are written.
 ---@param text string
 ---@param prefix string
 ---@param suffix string?
@@ -242,76 +242,102 @@ function M.bullet_lines(text, prefix, suffix)
     end
   end
 
-  if not suffix or suffix == "" then
-    return out
+  -- A captured thought hard-wraps at 'textwidth' while it is typed, but the
+  -- bullet's prefix and the stamp are added on top, so a line can still end up
+  -- past the limit. The stamp marks the end of the entry, not the end of its
+  -- first wrapped line.
+  if suffix and suffix ~= "" then
+    local last = #out
+    while last > 1 and out[last]:match("^%s*$") do
+      last = last - 1
+    end
+    out[last] = out[last] .. suffix
   end
 
-  -- A captured thought hard-wraps at 'textwidth' while it is typed, so its
-  -- first line is usually full. The stamp marks the end of the entry, not the
-  -- end of its first wrapped line: it ends the last non-blank line, which is
-  -- reflowed if the stamp would push it past 'textwidth'.
-  local last = #out
-  while last > 1 and out[last]:match("^%s*$") do
-    last = last - 1
-  end
   local width = vim.o.textwidth
-  local base = out[last]
-  if width <= 0 or #base + #suffix <= width then
-    out[last] = base .. suffix
+  local too_wide = false
+  for _, line in ipairs(out) do
+    if width > 0 and #line > width then
+      too_wide = true
+      break
+    end
+  end
+  if not too_wide then
     return out
   end
-  -- The stamp is one token whatever its spaces: a reflow must never split
-  -- "(YYYY-MM-DD" from "HH:MM)".
-  local stamp = suffix:gsub("^%s+", "")
-  local words = vim.split(base:gsub("^%s+", ""), "%s+", { trimempty = true })
-  table.insert(words, stamp)
-  table.remove(out, last)
 
-  -- Reflow whichever line carries the stamp, bullet line or continuation, and
-  -- lay its words plus the stamp out evenly: packing the last line to
-  -- textwidth first would strand the words it could not take on a stub of a
-  -- line above it, and filling from the stamp backwards would leave a lone
-  -- `-` when the bullet itself is the line being reflowed.
-  local function indent(n)
-    return (n == 1 and last == 1) and "" or "  "
-  end
-
-  local count, i = 0, 1
-  while i <= #words do
-    local budget = width - #indent(count + 1)
-    local cur = words[i]
-    i = i + 1
-    while i <= #words and #cur + 1 + #words[i] <= budget do
-      cur = cur .. " " .. words[i]
+  -- Rewrap each blank-line-separated block. The entry's first line keeps the
+  -- bullet itself; every other line is indented two spaces, and the words plus
+  -- the stamp are spread evenly rather than packed, so no stub line is left
+  -- behind.
+  local rewrapped = {}
+  local i = 1
+  while i <= #out do
+    if out[i]:match("^%s*$") then
+      rewrapped[#rewrapped + 1] = out[i]
       i = i + 1
-    end
-    count = count + 1
-  end
-
-  local built = {}
-  local idx = 1
-  for n = 1, count do
-    local budget = width - #indent(n)
-    local remaining = 0
-    for j = idx, #words do
-      remaining = remaining + #words[j] + 1
-    end
-    local target = math.ceil(remaining / (count - n + 1))
-    local cur = ""
-    while idx <= #words do
-      local candidate = cur == "" and words[idx] or (cur .. " " .. words[idx])
-      if cur ~= "" and (#candidate > budget or (#cur >= target and n < count)) then
-        break
+    else
+      local words = {}
+      while i <= #out and not out[i]:match("^%s*$") do
+        for word in out[i]:gmatch("%S+") do
+          words[#words + 1] = word
+        end
+        i = i + 1
       end
-      cur = candidate
-      idx = idx + 1
+      local first_indent = (#rewrapped == 0) and "" or "  "
+      local function indent(n)
+        return (n == 1 and first_indent) or "  "
+      end
+      local count, k = 0, 1
+      while k <= #words do
+        local budget = width - #indent(count + 1)
+        local cur = words[k]
+        k = k + 1
+        while k <= #words and #cur + 1 + #words[k] <= budget do
+          cur = cur .. " " .. words[k]
+          k = k + 1
+        end
+        count = count + 1
+      end
+      local block = {}
+      local idx = 1
+      for n = 1, count do
+        local budget = width - #indent(n)
+        local remaining = 0
+        for j = idx, #words do
+          remaining = remaining + #words[j] + 1
+        end
+        local target = math.ceil(remaining / (count - n + 1))
+        local cur = ""
+        while idx <= #words do
+          local candidate = cur == "" and words[idx] or (cur .. " " .. words[idx])
+          if cur ~= "" and (#candidate > budget or (#cur >= target and n < count)) then
+            break
+          end
+          cur = candidate
+          idx = idx + 1
+        end
+        block[n] = indent(n) .. cur
+      end
+
+      -- A lone bullet prefix is an empty list item. The word that could not
+      -- fit is unbreakable (a URL has no spaces), so it keeps the prefix
+      -- company even when the line passes 'textwidth'.
+      if first_indent == "" and #block > 1 and block[1] == (prefix:gsub("%s+$", "")) then
+        local word, rest = block[2]:match("^%s*(%S+)(.*)$")
+        block[1] = block[1] .. " " .. word
+        if rest:match("%S") then
+          block[2] = "  " .. rest:gsub("^%s+", "")
+        else
+          table.remove(block, 2)
+        end
+      end
+      for _, line in ipairs(block) do
+        rewrapped[#rewrapped + 1] = line
+      end
     end
-    table.insert(built, indent(n) .. cur)
   end
-  for i, line in ipairs(built) do
-    table.insert(out, last + i - 1, line)
-  end
-  return out
+  return rewrapped
 end
 
 --- Replace `path` with `lines` without ever leaving a half-written file behind.

@@ -95,11 +95,33 @@ check("trailing blank continuation dropped", #M.bullet("first\n\n\n"), 1)
 
 local full = string.rep("word ", 23):gsub(" %s*$", "") -- 114 chars: too full for the stamp
 local wrapped = M.bullet("earlier\n" .. full)
-check("overflowing stamp reflows the last line", #wrapped > 2, true)
+check("overflowing stamp gets its own wrap", #wrapped > 1, true)
 check("stamp still closes the entry", wrapped[#wrapped]:match("%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil, true)
 for _, line in ipairs(wrapped) do
   check("reflow keeps lines within textwidth", #line <= 120, true)
 end
+
+-- An entry typed before the 120 rule: the bullet line is 122 chars because the
+-- typed 120 picked up the "- " prefix. The whole entry is rewrapped so the
+-- first line fits too, not just the line carrying the stamp.
+local prefixed = M.bullet(string.rep("word ", 24):gsub(" %s*$", "") .. "\nlast thought")
+check("an over-long first line is rewrapped", #prefixed[1] < 122, true)
+for _, line in ipairs(prefixed) do
+  check("the rewrapped first line fits textwidth", #line <= 120, true)
+end
+check("the rewrapped entry keeps the stamp last",
+  prefixed[#prefixed]:match("%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$") ~= nil, true)
+local already = M.bullet("short idea\nsecond")
+check("an entry that already fits keeps its first line", already[1], "- short idea")
+check("an entry that already fits keeps its continuation", already[2]:match("^  second %(") ~= nil, true)
+local blanked = M.bullet(string.rep("word ", 24):gsub(" %s*$", "") .. "\n\nsecond block")
+check("a blank line between blocks survives the reflow", blanked[#blanked - 1], "")
+check("the block after the blank line keeps its indent", blanked[#blanked]:match("^  second block %(") ~= nil, true)
+
+-- An unbreakable token (a long URL) cannot fit on any line; the bullet must
+-- still keep it company instead of becoming an empty list item.
+local url = M.bullet(string.rep("u", 200))
+check("an unbreakable word keeps the bullet company", url[1]:match("^%- u") ~= nil, true)
 
 -- A single unwrapped line whose stamp does not fit: the bullet must keep real
 -- words on its first line (`-` alone is an empty list item, and the weekly
