@@ -113,13 +113,92 @@ function M.daily_heading(ts)
   return os.date("%Y-%m-%d %A", ts or os.time())
 end
 
---- Replace the template's literal heading placeholder in a newly created note.
---- Obsidian.nvim substitutes only {{token}} forms, while these vault templates
---- use the Python-compatible {DATE}/{DayOfTheWeek} pair.
+--- The bare `YYYY-MM-DD` of a daily note, or nil when its path carries none.
+---@param path string
+---@return string|nil
+local function date_in_path(path)
+  return path:match("(%d%d%d%d%-%d%d%-%d%d)%.md$")
+end
+
+--- Unix time for the date `offset_days` calendar days from `ts`, at noon.
+---
+--- `os.time() + offset_days * 86400` is wrong across a DST transition: from
+--- 00:30 on a fall-back day, +86400 lands at 23:30 *the same* day, so
+--- `:ObsidianToday 1` would reopen today's note. obsidian.nvim's own
+--- `Client.daily` computes it that way (client.lua), which is why the caller
+--- passes this timestamp to `_daily` instead. Noon keeps the result
+--- unambiguous, and os.time normalises an out-of-range day.
+---@param offset_days integer|nil
+---@param ts integer|nil
+---@return integer
+function M.daily_timestamp(offset_days, ts)
+  local t = os.date("*t", ts or os.time())
+  return os.time({ year = t.year, month = t.month, day = t.day + (offset_days or 0), hour = 12 })
+end
+
+local DUE_TAG = "@due%(([^)]*)%)"
+local TASK_LINE = "^%s*[-*+]%s+%[.%]"
+
+--- Is `value` a 24-hour `HH:MM`? Minutes are required and two digits: the
+--- shape both readers of the tag (`checkmate-due-notify`,
+--- `daily_task_brief.py`) parse. `9:00` and `12pm` parse nowhere.
+---@param value string
+---@return boolean
+local function is_due_time(value)
+  local hour, minute = value:match("^(%d%d):(%d%d)$")
+  return hour ~= nil and tonumber(hour) < 24 and tonumber(minute) < 60
+end
+
+--- Resolve one `@due(...)` argument for the note dated `date`.
+---
+--- An absolute value is returned untouched: rendering must be idempotent, and
+--- a hand-written due is the reader's to validate, not this function's. A
+--- placeholder this note cannot resolve returns nil plus a reason, so the
+--- caller can leave the line alone and say why -- halving a bad value into a
+--- plausible-looking one would hide the mistake from the reader that warns.
+---@param raw string
+---@param date string YYYY-MM-DD
+---@return string|nil, string|nil
+local function render_due_value(raw, date)
+  local body = vim.trim(raw)
+  local head, tail = body:match("^(%S+)%s*(.*)$")
+  if not head then
+    return nil, "empty @due()"
+  end
+  if head == "{date}" or head == "{DATE}" then
+    if tail == "" then
+      return date
+    end
+    if not is_due_time(tail) then
+      return nil, "time must be HH:MM, got '" .. tail .. "'"
+    end
+    return date .. " " .. tail
+  end
+  if body:find("{", 1, true) then
+    return nil, "unknown placeholder in @due(" .. body .. ")"
+  end
+  return raw
+end
+
+--- Fill a freshly created daily note: its `{DATE}{DayOfTheWeek}` heading and
+--- the `{date}` placeholder inside `@due(...)` on task lines.
+---
+--- One rule for every creator (`:ObsidianToday`, `<leader>nD`, the fallback
+--- copy) is the point: a due authored once in the template becomes an absolute
+--- local datetime on the day the note is for, and the task turns overdue at
+--- that moment because `checkmate-due-notify` reads the same tag.
+---
+--- The note's own filename is the authority for the date, not the clock: a
+--- note for yesterday (`:ObsidianToday -1`, a Python-recreated day) must not
+--- be stamped today.
+---
+--- Only the heading line and task lines carrying `@due(` are touched, and
+--- only when something actually changed. Writing goes through the loaded
+--- buffer when there is one, for the reason in this module's header.
 ---@param path string
 ---@param ts integer|nil
 ---@return boolean changed
-function M.substitute_daily_heading(path, ts)
+function M.render_daily_note(path, ts)
   local buf = M.buffer_for(path)
   local lines
   if buf then
@@ -130,24 +209,59 @@ function M.substitute_daily_heading(path, ts)
     return false
   end
 
-  -- The placeholder is the template's first line, but obsidian.nvim saves the
-  -- template body after the note's frontmatter, so it can be anywhere in the
-  -- file. Mirror the Python backfill, which replaces the first match on any
-  -- line.
-  local idx
-  for i, line in ipairs(lines) do
-    if line == "# {DATE}{DayOfTheWeek}" then
-      idx = i
-      break
-    end
-  end
-  if idx == nil then
-    return false
+  -- The heading is rendered on any line, because obsidian.nvim writes the
+  -- template body after the note's frontmatter; the due is rendered only on a
+  -- checkbox line, so prose and the `## Log` stats line cannot be rewritten.
+  local date = date_in_path(path)
+  local day_ts = ts
+  if date then
+    local year, month, day = date:match("(%d%d%d%d)-(%d%d)-(%d%d)")
+    day_ts = os.time({
+      year = tonumber(year),
+      month = tonumber(month),
+      day = tonumber(day),
+      hour = 12,
+    })
+  else
+    date = os.date("%Y-%m-%d", day_ts or os.time())
   end
 
-  lines[idx] = "# " .. M.daily_heading(ts)
+  local changed = false
+  for i, line in ipairs(lines) do
+    if line == "# {DATE}{DayOfTheWeek}" then
+      lines[i] = "# " .. M.daily_heading(day_ts)
+      changed = true
+    elseif line:match(TASK_LINE) then
+      local bad
+      local rendered = line:gsub(DUE_TAG, function(raw)
+        local value, reason = render_due_value(raw, date)
+        if not value then
+          bad = bad or reason
+          return nil
+        end
+        if value == raw then
+          return nil
+        end
+        return "@due(" .. value .. ")"
+      end)
+      if bad then
+        vim.notify(
+          ("%s: cannot render @due: %s"):format(path, bad),
+          vim.log.levels.WARN
+        )
+      end
+      if rendered ~= line then
+        lines[i] = rendered
+        changed = true
+      end
+    end
+  end
+
+  if not changed then
+    return false
+  end
   if buf then
-    vim.api.nvim_buf_set_lines(buf, idx - 1, idx, false, { lines[idx] })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.api.nvim_buf_call(buf, function()
       vim.cmd("silent write")
     end)
@@ -180,6 +294,7 @@ function M.ensure_file(path)
       obsidian.get_client():today()
     end)
     if ok and uv.fs_stat(path) then
+      M.render_daily_note(path)
       return true
     end
   end
@@ -194,6 +309,10 @@ function M.ensure_file(path)
   if vim.fn.writefile(body, path) ~= 0 then
     return false, "cannot write " .. path
   end
+  -- The fallback copy is the only creator that never goes through
+  -- render_daily_note otherwise, so the heading and any `@due({date} ...)`
+  -- are filled in here too. One rule, every creator.
+  M.render_daily_note(path)
   return true
 end
 

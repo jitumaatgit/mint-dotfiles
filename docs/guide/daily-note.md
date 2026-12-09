@@ -61,6 +61,62 @@ only its own `{{token}}` form, so `note-capture.lua` fills that heading in as
 line, because obsidian writes the template body after the note's frontmatter;
 opening an older daily note that still carries it heals the heading.
 
+### Due times
+
+A template task may carry a due datetime whose date comes from the note being
+created:
+
+```markdown
+- [ ] take sleeping pill (21:30, 1 hr before bed) ⏫ @energy(low) @priority(high) @due({date} 21:30)
+```
+
+`{date}` (or `{DATE}`) must be the first thing inside `@due(...)`, and is
+replaced with the note's own date — `2026-12-08 21:30` — never with the day the
+note happens to be rendered. The date comes from the note's filename, so
+`:ObsidianToday -1` and a Python-rebuilt past day are stamped with the date
+they are for. The optional time is 24-hour `HH:MM`; a malformed value is kept
+byte-identical with a warning rather than half-rendered into something
+plausible.
+
+A value *without* a time (`@due({date})`) names a day, not an instant, and the
+two readers still disagree about it: `checkmate-due-notify` parses it as 00:00,
+so it alerts from the start of that day, while `daily_task_brief.py` reads it
+as 23:59 and calls it overdue only at the day's end. The intended rule is end
+of day; aligning the notifier is a known follow-up, and until then a
+hand-written date-only due alerts from midnight. Templates therefore always
+write a time.
+
+Only task lines are rendered, and only when a note is created: the `## Log`
+stats line (`- *{time}* *f{}* *m{}*`), prose that documents the tag, and
+already-absolute dues are untouched, so a second render is a no-op.
+
+**Overdue is a naive local wall-clock comparison, `due <= now`,** in both
+readers: no UTC, no offsets, matching the filename and the `## Log` stamps.
+Around a DST transition:
+
+- **Fall back** — 01:00–01:59 happens twice. A due at 01:30 alerts at its
+  first occurrence. Through the repeated hour the comparison is briefly false
+  again (01:15 is "before" 01:30), and the second 01:30 is suppressed by the
+  notifier's dedup state, not by the clock. The task still alerts exactly once
+  (dedup is keyed on file, due and description).
+- **Spring forward** — 02:00–02:59 does not exist. A due at 02:30 fires at the
+  first real instant past it, 03:00: late, never early.
+
+The state, not the comparison, is what makes alerting monotone. Anything that
+shows "overdue" from the comparison alone — a picker, a statusline — will show
+a fall-back task as not overdue for the repeated half hour; that is expected
+of wall-clock semantics, not a bug.
+
+`:ObsidianToday ±N` steps by calendar day, not by ±86400 seconds, because a
+fall-back day is 25 hours long.
+
+The tag is not this feature's invention: `checkmate-due-notify` alerts on it
+(the systemd timer behind the ntfy notifications) and
+`~/notes/scripts/daily_task_brief.py` counts those tasks as checkmate-owned.
+`@due({date} ...)` exists only between template and note — a note still holding
+a token is reported as an unexpanded template by both readers instead of being
+counted as an undated task.
+
 `nvim-daily-note` with no editor running starts one whose only job is the note,
 and it stays open: unlike the capture float, there is nothing to return to.
 With a shell it takes over the current terminal; otherwise it spawns a wezterm

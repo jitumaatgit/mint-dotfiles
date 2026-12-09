@@ -288,22 +288,94 @@ check("Saturday heading", core.daily_heading(friday + 24 * 3600), "2026-11-28 Sa
 check("Sunday heading", core.daily_heading(friday + 2 * 24 * 3600), "2026-11-29 Sunday")
 local heading_file = tmp .. "/heading.md"
 vim.fn.writefile({ "# {DATE}{DayOfTheWeek}", "## Summary" }, heading_file)
-check("placeholder heading is replaced", core.substitute_daily_heading(heading_file, friday), true)
+check("placeholder heading is replaced", core.render_daily_note(heading_file, friday), true)
 check("file heading uses the pinned date", read(heading_file)[1], "# 2026-11-27 Friday")
-check("heading substitution is idempotent", core.substitute_daily_heading(heading_file, friday), false)
+check("heading substitution is idempotent", core.render_daily_note(heading_file, friday), false)
 local fm_file = tmp .. "/frontmatter.md"
 vim.fn.writefile({ "---", 'id: "2026-11-28"', "---", "", "# {DATE}{DayOfTheWeek}", "## Summary" }, fm_file)
-check("heading after frontmatter is replaced", core.substitute_daily_heading(fm_file, friday + 24 * 3600), true)
+check("heading after frontmatter is replaced", core.render_daily_note(fm_file, friday + 24 * 3600), true)
 check("frontmatter survives substitution", read(fm_file)[1], "---")
 check("frontmatter heading uses the pinned date", read(fm_file)[5], "# 2026-11-28 Saturday")
 vim.cmd.edit(vim.fn.fnameescape(heading_file))
 vim.api.nvim_buf_set_lines(0, 0, 1, false, { "# {DATE}{DayOfTheWeek}" })
-check("loaded buffer heading is replaced", core.substitute_daily_heading(heading_file, friday + 24 * 3600), true)
+check("loaded buffer heading is replaced", core.render_daily_note(heading_file, friday + 24 * 3600), true)
 check("loaded buffer shows the pinned date", vim.api.nvim_buf_get_lines(0, 0, 1, false)[1], "# 2026-11-28 Saturday")
 check("loaded buffer write reaches disk", read(heading_file)[1], "# 2026-11-28 Saturday")
 local fallback_file = tmp .. "/fallback.md"
 check("fallback creator succeeds", core.ensure_file(fallback_file), true)
 check("fallback creator substitutes the heading", read(fallback_file)[1], "# " .. os.date("%Y-%m-%d %A"))
+
+-- End to end against the real vault template: creating a note for a named day
+-- must leave the template's due absolute, dated to that day. The line itself is
+-- found by content, not position, so a template edit cannot silently make this
+-- check pass over an unrendered token.
+local created = tmp .. "/2026-12-12.md"
+check("fallback creator succeeds for an offset day", core.ensure_file(created), true)
+check(
+  "the real template's due is rendered for that day",
+  table.concat(read(created), "\n"):find("@due(2026-12-12 21:30)", 1, true) ~= nil,
+  true
+)
+check(
+  "no due token survives creation",
+  table.concat(read(created), "\n"):find("@due%({") == nil,
+  true
+)
+
+print("-- due rendering")
+-- The template's `@due({date} 12:00)` must become an absolute local datetime
+-- for the day the note *is*, not the day it is rendered: the path is the
+-- authority, and a `ts` for another day must not leak into the note.
+local due_file = tmp .. "/2026-12-08.md"
+vim.fn.writefile({
+  "# {DATE}{DayOfTheWeek}",
+  "#### Must Do",
+  "- [ ] brush teeth @due({date} 12:00)",
+  "- [ ] no due here",
+  "- [ ] absolute @due(2026-12-08 09:00)",
+  "- *{time}* *f{}* *m{}*",
+  "prose @due({date} 12:00) is not a task",
+}, due_file)
+check("template due is rendered", core.render_daily_note(due_file, friday), true)
+local due = read(due_file)
+check("due uses the note's date, not the render time", due[3], "- [ ] brush teeth @due(2026-12-08 12:00)")
+check("a task without a due is untouched", due[4], "- [ ] no due here")
+check("an absolute due is not rewritten", due[5], "- [ ] absolute @due(2026-12-08 09:00)")
+check("the log stats line is untouched", due[6], "- *{time}* *f{}* *m{}*")
+check("prose is not a task and is untouched", due[7], "prose @due({date} 12:00) is not a task")
+check("heading matches the note's date", due[1], "# 2026-12-08 Tuesday")
+check("rendering is idempotent", core.render_daily_note(due_file), false)
+
+local upper_file = tmp .. "/2026-12-09.md"
+vim.fn.writefile({ "- [ ] x @due({DATE} 21:30)" }, upper_file)
+check("{DATE} is accepted", core.render_daily_note(upper_file), true)
+check("{DATE} renders to the note date", read(upper_file)[1], "- [ ] x @due(2026-12-09 21:30)")
+
+local bad_file = tmp .. "/2026-12-10.md"
+vim.fn.writefile({ "- [ ] x @due({date} noon)" }, bad_file)
+notices = {}
+check("an invalid time changes nothing", core.render_daily_note(bad_file), false)
+check("an invalid time leaves the line alone", read(bad_file)[1], "- [ ] x @due({date} noon)")
+check("an invalid time warns", #notices, 1)
+
+-- Two dues on one line, and a missing time: filling the date is this
+-- renderer's job, deciding what a date without a time means is the readers'.
+local multi_file = tmp .. "/2026-12-11.md"
+vim.fn.writefile({ "- [ ] x @due({date}) and @due({date} 08:05)" }, multi_file)
+check("every due on a line is rendered", core.render_daily_note(multi_file), true)
+check("date-only and timed forms both resolve", read(multi_file)[1],
+  "- [ ] x @due(2026-12-11) and @due(2026-12-11 08:05)")
+
+print("-- calendar days, not 24-hour steps")
+-- 2026-11-01 is the US fall-back day (25 hours long): from 00:30, +86400 is
+-- 23:30 the same day, which is the bug obsidian.nvim's Client.daily has.
+local fall = os.time({ year = 2026, month = 11, day = 1, hour = 0, min = 30 })
+check("fall-back: next day is the next calendar day", os.date("%Y-%m-%d", core.daily_timestamp(1, fall)), "2026-11-02")
+local spring_eve = os.time({ year = 2026, month = 3, day = 7, hour = 23, min = 30 })
+check("spring-forward: next day is the next calendar day", os.date("%Y-%m-%d", core.daily_timestamp(1, spring_eve)),
+  "2026-03-08")
+check("offset 0 is today", os.date("%Y-%m-%d", core.daily_timestamp(0, fall)), "2026-11-01")
+check("offset -1 is the previous calendar day", os.date("%Y-%m-%d", core.daily_timestamp(-1, fall)), "2026-10-31")
 
 print("-- setup")
 vim.g.mapleader = " "

@@ -44,6 +44,11 @@ TRAILING_CONJUNCT = re.compile(r"\s+(and|with|via|for|from|of|to|in|on|at)$", re
 # Skipped wholesale: .git, obsidian config, and non-markdown payload.
 SKIP_DIRS = {".git", ".obsidian", ".trash", "node_modules", "__pycache__"}
 
+# Templates are task lines too, but their `@due({date} ...)` placeholder only
+# exists until a note is created. Scanning them would warn on every run and
+# never alert, so they are skipped unless a config re-includes them.
+DEFAULT_IGNORE_GLOBS = ["docs/50-templates/"]
+
 DUE_FORMATS = ("%Y-%m-%d %H:%M", "%Y-%m-%d")
 
 
@@ -64,7 +69,12 @@ class Config:
         self.priority = data.get("priority") or "high"
         self.tags = data.get("tags") or ["warning", "clock"]
         self.token = data.get("token") or os.environ.get("NTFY_TOKEN")
-        self.ignore_globs = data.get("ignore_globs") or []
+        # Templates carry an unrendered `@due({date} ...)`; a config can add
+        # globs but cannot un-skip them, because a warning every 15 minutes is
+        # noise, not information.
+        self.ignore_globs = list(
+            dict.fromkeys(DEFAULT_IGNORE_GLOBS + list(data.get("ignore_globs") or []))
+        )
         self._persisted = data
 
     def ensure_topic(self) -> bool:
@@ -245,6 +255,54 @@ def publish(cfg: Config, title: str, message: str, priority: str, tags: list[str
     print(f"  -> published id={body.get('id')} topic={cfg.topic}")
 
 
+def run(cfg: Config, now: dt.datetime, *, dry_run: bool = False, repost: bool = False,
+        send=None, load=None, save=None) -> dict:
+    """Alert for every newly-overdue task at the instant `now`.
+
+    `now` is a parameter, not `datetime.now()`, so the comparison and dedup
+    rules can be exercised at a fixed wall-clock time -- including the repeated
+    01:30 of a fall-back day, where `due > now` is true again and only the
+    state file keeps the alert from repeating.
+    """
+    send = send or publish
+    load = load or load_state
+    save = save or save_state
+
+    warn: list[str] = []
+    found = list(scan(cfg.vault, cfg.ignore_globs, now, warn))
+    for w in warn:
+        print(f"warning: {w}", file=sys.stderr)
+
+    if not found:
+        print("no overdue open tasks")
+        return {"found": [], "fresh": [], "sent": [], "warn": warn}
+
+    state = prune_state({} if repost else load(), now)
+    fresh = [t for t in found if t[0] not in state]
+    stamp = now.isoformat(timespec="seconds")
+
+    if not fresh:
+        print(f"{len(found)} overdue task(s), all already notified")
+        return {"found": found, "fresh": [], "sent": [], "warn": warn}
+
+    print(f"{len(fresh)} overdue task(s) of {len(found)} found")
+    sent: list[str] = []
+    for task_id, rel, lineno, due, desc in fresh:
+        message = (
+            f"{desc}\n{rel}:{lineno}\n"
+            f"due {due:%Y-%m-%d %H:%M} ({humanize_delta(now - due)} overdue)"
+        )
+        if dry_run:
+            continue
+        send(cfg, f"Task overdue: {due:%Y-%m-%d}", message, cfg.priority, cfg.tags)
+        # Persist after each send: a crash mid-run must not re-alert the
+        # tasks that already went out.
+        state[task_id] = stamp
+        save(state)
+        sent.append(task_id)
+    return {"found": found, "fresh": fresh, "sent": sent, "warn": warn}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--vault", help="vault root to scan (default: config or ~/notes)")
@@ -267,38 +325,7 @@ def main() -> int:
     if not cfg.vault.is_dir():
         die(f"vault not found: {cfg.vault}")
 
-    now = dt.datetime.now()
-    warn: list[str] = []
-    found = list(scan(cfg.vault, cfg.ignore_globs, now, warn))
-
-    for w in warn:
-        print(f"warning: {w}", file=sys.stderr)
-
-    if not found:
-        print("no overdue open tasks")
-        return 0
-
-    state = prune_state({} if args.repost else load_state(), now)
-    fresh = [t for t in found if t[0] not in state]
-    stamp = now.isoformat(timespec="seconds")
-
-    if not fresh:
-        print(f"{len(found)} overdue task(s), all already notified")
-        return 0
-
-    print(f"{len(fresh)} overdue task(s) of {len(found)} found")
-    for task_id, rel, lineno, due, desc in fresh:
-        message = (
-            f"{desc}\n{rel}:{lineno}\n"
-            f"due {due:%Y-%m-%d %H:%M} ({humanize_delta(now - due)} overdue)"
-        )
-        if args.dry_run:
-            continue
-        publish(cfg, f"Task overdue: {due:%Y-%m-%d}", message, cfg.priority, cfg.tags)
-        # Persist after each send: a crash mid-run must not re-alert the
-        # tasks that already went out.
-        state[task_id] = stamp
-        save_state(state)
+    run(cfg, dt.datetime.now(), dry_run=args.dry_run, repost=args.repost)
     return 0
 
 

@@ -340,8 +340,10 @@ end
 ---@param line_num integer
 ---@return string[]
 M.get_context = function(lines, line_num)
-  local context = {}
+  -- Both bounds are needed: without `end_line` vim.list_slice(nil) ran to the
+  -- end of the file, so the preview was the rest of the note, not the context.
   local start_line = math.max(1, line_num - M.opts.preview_context)
+  local end_line = math.min(#lines, line_num + M.opts.preview_context)
   return vim.list_slice(lines, start_line, end_line)
 end
 
@@ -364,10 +366,10 @@ M.show_task_picker = function(client, files, tags)
 
     for _, task in ipairs(file_data.tasks) do
       local display = M.opts.format
-        :gsub("{filename}", filename)
-        :gsub("{line}", tostring(task.line_num))
-        :gsub("{tags}", tag_str)
-        :gsub("{task}", task.text)
+          :gsub("{filename}", filename)
+          :gsub("{line}", tostring(task.line_num))
+          :gsub("{tags}", tag_str)
+          :gsub("{task}", task.text)
 
       table.insert(items, {
         display = display,
@@ -441,47 +443,47 @@ M.show_telescope_picker = function(items)
   end
 
   pickers
-    .new(picker_opts, {
-      prompt_title = "Tasks by Tag",
-      finder = finders.new_table({
-        results = items,
-        entry_maker = function(item)
-          return {
-            value = item,
-            display = item.display,
-            ordinal = item.display,
-            path = item.path,
-            lnum = item.line,
-          }
-        end,
-      }),
-      sorter = conf.generic_sorter({}),
-      previewer = previewers.new_buffer_previewer({
-        title = "Task Context",
-        define_preview = function(self, entry)
-          local item = entry.value
-          local lines = item.context or { item.text }
-          vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, lines)
+      .new(picker_opts, {
+        prompt_title = "Tasks by Tag",
+        finder = finders.new_table({
+          results = items,
+          entry_maker = function(item)
+            return {
+              value = item,
+              display = item.display,
+              ordinal = item.display,
+              path = item.path,
+              lnum = item.line,
+            }
+          end,
+        }),
+        sorter = conf.generic_sorter({}),
+        previewer = previewers.new_buffer_previewer({
+          title = "Task Context",
+          define_preview = function(self, entry)
+            local item = entry.value
+            local lines = item.context or { item.text }
+            vim.api.nvim_buf_set_lines(self.state.bufnr, 0, -1, false, lines)
 
-          -- Highlight the task line
-          local task_line = M.opts.preview_context + 1
-          if task_line <= #lines then
-            vim.api.nvim_buf_add_highlight(self.state.bufnr, -1, "ObsidianTask", task_line - 1, 0, -1)
-          end
+            -- Highlight the task line
+            local task_line = M.opts.preview_context + 1
+            if task_line <= #lines then
+              vim.api.nvim_buf_add_highlight(self.state.bufnr, -1, "ObsidianTask", task_line - 1, 0, -1)
+            end
+          end,
+        }),
+        attach_mappings = function(prompt_bufnr)
+          actions.select_default:replace(function()
+            actions.close(prompt_bufnr)
+            local selection = action_state.get_selected_entry()
+            if selection then
+              M.open_task(selection.value)
+            end
+          end)
+          return true
         end,
-      }),
-      attach_mappings = function(prompt_bufnr)
-        actions.select_default:replace(function()
-          actions.close(prompt_bufnr)
-          local selection = action_state.get_selected_entry()
-          if selection then
-            M.open_task(selection.value)
-          end
-        end)
-        return true
-      end,
-    })
-    :find()
+      })
+      :find()
 end
 
 ---Show fzf-lua picker

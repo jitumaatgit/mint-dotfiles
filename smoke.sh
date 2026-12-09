@@ -65,6 +65,17 @@ if ! nvim --headless -u NONE -i NONE -l "$REPO_ROOT/home/.config/nvim/lua/custom
   exit 1
 fi
 
+# A generated note's `@due({date} HH:MM)` is read by checkmate-due-notify, whose
+# comparison and dedup rules decide when a task alerts. --dry-run skips the
+# state write and main() reads the real clock, so the alert-once rule for a
+# fall-back day is only observable by driving run(cfg, now) with an injected
+# clock; that is what this test does.
+echo "🧪 Running checkmate-due-notify tests"
+if ! python3 "$REPO_ROOT/tests/checkmate_due_notify_test.py"; then
+  echo "🚫 checkmate-due-notify tests failed"
+  exit 1
+fi
+
 # checkmate's archive drops the headings a task sat under. This module decides
 # when a task must carry its owning `##### Goal: X` into `## Archived`; it is
 # pure Lua so the heading/archive-section rules are checked without plugins.

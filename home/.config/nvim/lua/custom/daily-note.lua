@@ -138,6 +138,7 @@ function M.open()
   end
 
   core.ensure_file(path)
+  core.render_daily_note(path)
   vim.cmd.edit(vim.fn.fnameescape(path))
   return path
 end
