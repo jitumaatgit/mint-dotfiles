@@ -41,3 +41,41 @@ curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:8081/   # 200
 
 If the dashboard does not answer, the container is the thing to look at — this
 entry only opens a URL and cannot start the stack.
+
+## Open it in a Little Zen window
+
+`xdg-open` hands the URL to Zen, which drops it in the most recent space as a
+tab. A space-routing rule makes the dashboard open in a Little Zen window
+instead, so it behaves like the app it replaced:
+
+| Field | Value |
+|---|---|
+| Match type | `contains` |
+| Reference | `localhost:8081` |
+| Open in | Little Zen (`little-window`) |
+
+The rule lives in the profile, not in this repo:
+`~/.zen/xuqgzebr.Default (release)/zen-space-routing.jsonlz4` — the bytes
+`mozLz40\0`, a little-endian `uint32` uncompressed size, then one LZ4 block
+holding `{"routes":[{"id","reference","openIn","matchType"}],"defaultRouteExternal":…}`.
+Routes are tried in order and the first match wins; `contains` is a
+case-insensitive substring test on the URI. The older `127.0.0.1` rule (still
+in place, sending every other loopback URL to the most recent space) therefore
+sits *after* the `localhost:8081` rule.
+
+Zen reads that file once, in the routing manager's constructor, and
+`saveRoutes()` writes the whole in-memory table back. Consequences:
+
+- a hand-edited file only takes effect at the **next Zen start**;
+- the UI edit (Library → Routing → New: reference `localhost:8081`, "Open it
+  in" Little Zen, Add route) takes effect **immediately** and rewrites the
+  file, so use it when the rule has to work without a restart.
+
+```sh
+xdg-open http://localhost:8081/     # expect a small Little Zen window, not a tab
+```
+
+`127.0.0.1:8081` does *not* match this rule — the loopback rule catches it
+first. Add a second `contains` rule for `127.0.0.1:8081` on the same "Open it
+in" value if a launcher ever spells the address that way.
+
