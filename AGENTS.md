@@ -68,7 +68,7 @@ One-line fix to a distro package (`patches/apply-cinnamon-screensaver-gib-patch.
 `~/.local/bin/touchpad-watch.sh`, `touchpad-watch.service`. GSettings has no cross-process change signal (`PropertiesChanged` never emitted for dconf keys). Only cross-process signal is the write itself: `ca.desrt.dconf.Writer.Change` method call on `/ca/desrt/dconf/Writer/user`; key path arrives hex-encoded in a byte array wrapped across lines → match accumulated hex. Don't attribute via `Notify` (dconf-service emits it itself). Each write → two `Change` calls (client + relay); compare to previous value to collapse. Resolve `sender` to PID first (short-lived clients exit) via `busctl --user status :1.N`, then `/proc/$PID/comm`.
 
 ### Desktop hotkeys
-Cinnamon custom keybindings are the convention (`custom1`=`<Super>q`→wezterm, `custom2`=`<Super>t`, `custom3`=`<Super>d`, `custom4`=`<Super>a`; installed by `patches/apply-cinnamon-note-keybindings.sh`). One script owns all three note hotkeys (slot bookkeeping is subtle).
+Cinnamon custom keybindings are the convention: `<Super>q`→tern-quick, `<Super>t`→nvim-tangent-capture, `<Super>d`→nvim-daily-note, `<Super>a`→nvim-daily-note capture (installed by `patches/apply-cinnamon-note-keybindings.sh`), `<Super>v`→copyq toggle. One script owns the four desktop hotkeys it installs (slot bookkeeping is subtle).
 - Registration = two writes: slot's relocatable schema path + membership in `custom-list`. Configured-but-unlisted slot is inert.
 - `gsettings get` returns GVariant syntax (quoted strings, bracketed lists); comparing read-back to bare path always fails.
 - Command runs as user with session DISPLAY/PATH (why this beat keyd: keyd `command()` runs as root).

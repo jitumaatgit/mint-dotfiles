@@ -1,0 +1,45 @@
+#!/bin/sh
+# Show the Tern quick terminal, or hide it, and take keyboard focus when it
+# appears.
+#
+# Tern maps the quick window with WM_HINTS "accepts input or input focus: False"
+# and never calls XSetInputFocus on show, so keystrokes keep going to whichever
+# window had focus before. Pointer clicks still land on it, because X11 delivers
+# button events to the window under the pointer. Upstream:
+# https://github.com/stencil-hq/tern-sdk/issues/381
+#
+# `tern quick` is a toggle, so the post-call window state decides what happened:
+# a viewable quick window means it was shown and needs focus, none means it was
+# dismissed. A dismiss is success, not an error; only a show that never maps is.
+set -eu
+
+# Ids of the viewable quick windows: they share the main window's WM_CLASS, and
+# the quick one is the only one whose WM_HINTS declines keyboard focus.
+quick_windows() {
+  for id in $(xdotool search --class so.stencil.tern 2>/dev/null); do
+    xprop -id "$id" WM_HINTS 2>/dev/null | grep -q 'accepts input or input focus: False' || continue
+    xwininfo -id "$id" 2>/dev/null | grep -q 'Map State: IsViewable' || continue
+    printf '%s\n' "$id"
+  done
+}
+
+shown_before=$(quick_windows)
+tern quick
+
+i=0
+while [ "$i" -lt 25 ]; do
+  for id in $(quick_windows); do
+    exec xdotool windowfocus "$id"
+  done
+  i=$((i + 1))
+  # Dismissed: there was a quick terminal to hide and, after a short grace for
+  # a remap, none to focus. The toggle hides it, so this is the second press.
+  if [ -n "$shown_before" ] && [ "$i" -ge 5 ]; then
+    exit 0
+  fi
+  sleep 0.1
+done
+
+[ -n "$shown_before" ] && exit 0
+echo "tern-quick: quick terminal window did not appear" >&2
+exit 1
