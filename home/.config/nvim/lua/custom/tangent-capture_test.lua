@@ -182,6 +182,183 @@ out = M.insert({ "## Tangent Parking Lot", "", "## Next" }, { "- e" })
 check("empty section gets the entry directly", out[2], "- e")
 check("empty section keeps its blank line", out[3], "")
 
+print("-- ordering (newest first)")
+-- The rule: a capture is inserted where the section ends -- after its last
+-- non-blank line -- and the group of entries it joins is then ordered by its
+-- `(YYYY-MM-DD HH:MM)` stamp, newest first. A group is what a heading, a
+-- comment or a prose line separates, so `### Goal:` blocks keep their own
+-- entries; blank lines are layout and stay where they are.
+
+-- 1. The first capture of a day, in the template's section.
+local fresh = {
+  "# 2026-12-08 Tuesday",
+  "",
+  "## Tangent Parking Lot",
+  "<!-- Optional: group entries under '### Goal: <name>' — the weekly note then groups them by goal. -->",
+  "",
+  "## Operations",
+}
+out = M.insert(fresh, { "- first idea (2026-12-08 09:00)" })
+check("first capture follows the section comment", out[5], "- first idea (2026-12-08 09:00)")
+check("first capture keeps the blank line before the next heading", out[6], "")
+check("first capture does not move the next heading", out[7], "## Operations")
+check("first capture adds exactly one line", #out, #fresh + 1)
+
+-- 2. A second capture on the same day, in a later minute.
+local second = M.insert(out, { "- second idea (2026-12-08 10:00)" })
+check("a later capture goes above the earlier one", second[5], "- second idea (2026-12-08 10:00)")
+check("the earlier capture is pushed down, not lost", second[6], "- first idea (2026-12-08 09:00)")
+check(
+  "the section's tail is unchanged after a second capture",
+  joined({ second[7], second[8] }, "|"),
+  "|## Operations"
+)
+check("a second capture adds exactly one line", #second, #out + 1)
+
+-- 2b. Two captures in the same minute: the stamp has minute precision, so an
+-- equal stamp is not a tie to break -- capture order is kept.
+out = M.insert({
+  "## Tangent Parking Lot",
+  "- typed first (2026-12-08 10:15)",
+  "- typed second (2026-12-08 10:15)",
+}, { "- typed third (2026-12-08 10:15)" })
+check(
+  "equal stamps keep the order they were typed in",
+  joined(out, "|"),
+  "## Tangent Parking Lot|- typed first (2026-12-08 10:15)|- typed second (2026-12-08 10:15)|- typed third (2026-12-08 10:15)"
+)
+
+-- 3. Captures across `### Goal:` blocks: the new entry lands under the trailing
+-- goal heading (so the weekly note still groups it) and is ordered inside that
+-- block; the earlier block is not touched.
+local goals_section = {
+  "## Tangent Parking Lot",
+  "### Goal: stay sober",
+  "- sober idea (2026-12-08 09:00)",
+  "### Goal: find work",
+  "- work idea (2026-12-08 10:00)",
+  "",
+  "## Operations",
+}
+out = M.insert(goals_section, { "- newest idea (2026-12-08 11:00)" })
+check("a capture lands under the trailing goal heading", out[5], "- newest idea (2026-12-08 11:00)")
+check("the newer capture leads its own goal block", out[6], "- work idea (2026-12-08 10:00)")
+check("an earlier goal block keeps its entry", out[3], "- sober idea (2026-12-08 09:00)")
+check(
+  "goal headings stay above the captures",
+  joined({ out[2], out[4] }, "|"),
+  "### Goal: stay sober|### Goal: find work"
+)
+check("the blank line before the next heading survives", out[7], "")
+
+-- 4. A capture after a wrapped long entry: the newest capture goes above it and
+-- the long entry moves as one, stamp included.
+local wrapped_entry = M.bullet("wrapped thought\n" .. full)
+wrapped_entry[#wrapped_entry] = wrapped_entry[#wrapped_entry]:gsub(
+  "%(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d%)$",
+  "(2026-12-01 09:00)"
+)
+local wrapped_section = { "## Tangent Parking Lot" }
+for _, line in ipairs(wrapped_entry) do
+  wrapped_section[#wrapped_section + 1] = line
+end
+wrapped_section[#wrapped_section + 1] = ""
+wrapped_section[#wrapped_section + 1] = "## Operations"
+out = M.insert(wrapped_section, { "- newest idea (2026-12-08 12:00)" })
+check("a capture goes above a wrapped entry", out[2], "- newest idea (2026-12-08 12:00)")
+for n = 1, #wrapped_entry do
+  check(("wrapped entry line %d survives whole"):format(n), out[2 + n], wrapped_entry[n])
+end
+check(
+  "the wrapped entry keeps its reflowed stamp",
+  out[2 + #wrapped_entry]:match("%(2026%-12%-01 09:00%)$") ~= nil,
+  true
+)
+check("a capture after a wrapped entry adds exactly one line", #out, #wrapped_section + 1)
+check(
+  "the section's tail is unchanged after a wrapped entry",
+  joined({ out[#out - 1], out[#out] }, "|"),
+  "|## Operations"
+)
+
+-- 5. A section that arrived out of order: every dated entry in the group is
+-- placed by its stamp, so the whole group is repaired and none is lost.
+local jumbled = {
+  "## Tangent Parking Lot",
+  "- nine (2026-12-08 09:00)",
+  "- eleven (2026-12-08 11:00)",
+  "- ten (2026-12-08 10:00)",
+  "",
+  "## Operations",
+}
+out = M.insert(jumbled, { "- twelve (2026-12-08 12:00)" })
+check("the newest capture leads the block", out[2], "- twelve (2026-12-08 12:00)")
+check("an out-of-order 11:00 entry is repaired", out[3], "- eleven (2026-12-08 11:00)")
+check("an out-of-order 10:00 entry is repaired", out[4], "- ten (2026-12-08 10:00)")
+check("the oldest entry sinks to the end of the block", out[5], "- nine (2026-12-08 09:00)")
+check("re-ordering does not change the line count", #out, #jumbled + 1)
+check(
+  "re-ordering leaves the section's tail alone",
+  joined({ out[6], out[7] }, "|"),
+  "|## Operations"
+)
+
+-- The insert point did not move: an entry nothing can date stays where it lands.
+vim.g.tangent_timestamp = 0
+out = M.insert(
+  { "## Tangent Parking Lot", "- hand written", "", "## Operations" },
+  M.bullet("captured without a stamp")
+)
+check("a stamp-less capture lands after the section's last line", out[3], "- captured without a stamp")
+check("the blank separator survives a stamp-less capture", out[4], "")
+-- A hand-written entry keeps its place; the dated ones are ordered around it.
+out = M.insert({
+  "## Tangent Parking Lot",
+  "- hand written",
+  "- dated (2026-12-08 09:00)",
+}, { "- newer (2026-12-08 12:00)" })
+check("a hand-written entry keeps its position", out[2], "- hand written")
+check(
+  "dated entries are ordered around it",
+  joined({ out[3], out[4] }, "|"),
+  "- newer (2026-12-08 12:00)|- dated (2026-12-08 09:00)"
+)
+vim.g.tangent_timestamp = nil
+
+-- Through the write path the stamp comes from the clock, so what is pinned is
+-- the rule (a later minute goes above, one minute keeps capture order) and the
+-- section's tail, not a fixed time.
+local ordered_note = tmp .. "/ordered.md"
+vim.fn.writefile({
+  "## Tangent Parking Lot",
+  "",
+  "<!-- Optional: group entries under '### Goal: <name>' -->",
+  "",
+  "## Operations",
+}, ordered_note)
+vim.g.tangent_parking_lot_path = ordered_note
+check("first capture of the day is written", M.append("first real capture"), ordered_note)
+check("second capture of the day is written", M.append("second real capture"), ordered_note)
+local written = read(ordered_note)
+local first_at = index_of(written, "^%- first real capture ") or 0
+local second_at = index_of(written, "^%- second real capture ") or 0
+local first_stamp = first_at > 0 and written[first_at]:match("(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d)$") or ""
+local second_stamp = second_at > 0 and written[second_at]:match("(%d%d%d%d%-%d%d%-%d%d %d%d:%d%d)$") or ""
+check("both captures landed in the section", first_at > 0 and second_at > 0, true)
+check(
+  "same-day captures read newest first",
+  (second_stamp > first_stamp and second_at < first_at)
+  or (second_stamp <= first_stamp and second_at > first_at),
+  true
+)
+check(
+  "two captures leave the section's tail untouched",
+  joined({ written[#written - 1], written[#written] }, "|"),
+  "|## Operations"
+)
+check("two captures add exactly two lines", #written, 7)
+vim.g.tangent_parking_lot_path = nil
+
 print("-- target resolution")
 check(
   "default target is a dated daily note",
@@ -300,6 +477,29 @@ press("<CR>")
 check("empty capture stores nothing", #read(saved), count)
 check("empty capture is silent", #notices, 0)
 check("empty capture returns focus", vim.api.nvim_get_current_buf(), before.buf)
+
+print("-- save orders the section")
+-- The float commits through the engine's own <CR> handler, so the ordering has
+-- to reach that path too, not just M.insert.
+local ordered_saved = tmp .. "/ordered-save.md"
+vim.fn.writefile({ "## Tangent Parking Lot", "- old thought (2020-01-01 00:00)", "", "## Later" }, ordered_saved)
+open(note)
+vim.g.tangent_parking_lot_path = ordered_saved
+notices = {}
+M.capture()
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "a brand new thought" })
+press("<CR>")
+written = read(ordered_saved)
+local new_at = index_of(written, "^%- a brand new thought ") or 0
+local old_at = index_of(written, "^%- old thought ") or 0
+check("the float's capture lands above the older entry", new_at > 0 and new_at < old_at, true)
+check("the older entry is otherwise untouched", old_at > 0 and written[old_at], "- old thought (2020-01-01 00:00)")
+check(
+  "the float's capture leaves the section's tail alone",
+  joined({ written[#written - 1], written[#written] }, "|"),
+  "|## Later"
+)
+check("the ordered capture confirms once", #notices, 1)
 
 print("-- setup")
 vim.g.mapleader = " "

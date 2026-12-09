@@ -9,7 +9,8 @@
 -- Everything that makes a capture correct -- the daily-note path, the section
 -- rules, the buffer-aware write, the float, the RPC server -- lives in
 -- custom.note-capture. What lives here is the part that is only about
--- tangents: which section they go in, and how one is spelled.
+-- tangents: which section they go in, how one is spelled, and the order the
+-- entries read in (newest first -- see M.insert).
 --
 -- Why the daily note's `## Tangent Parking Lot`:
 --   It is the section the rest of the system already reads -- the weekly note
@@ -80,6 +81,177 @@ function M.bullet(text)
   return core.bullet_lines(text, "- ", stamp)
 end
 
+-- ---------------------------------------------------------------------------
+-- Ordering: newest first.
+--
+-- The stamp closes an entry, so an entry's date sits on its last line -- the
+-- line M.bullet writes it to. `(YYYY-MM-DD HH:MM)` compares as a string, which
+-- is why nothing here parses it.
+-- ---------------------------------------------------------------------------
+
+local STAMP = " %((%d%d%d%d%-%d%d%-%d%d %d%d:%d%d)%)%s*$"
+local BULLET = "^[-*+]%s+%S"
+
+--- The section heading alone, trailing whitespace allowed: `## Tangent Parking
+--- Lot later` is a different section, not this one.
+local SECTION_LINE = (function()
+  local hashes, name = HEADING:match("^(#+)%s*(.-)%s*$")
+  return "^" .. vim.pesc(hashes) .. "%s+" .. vim.pesc(name) .. "%s*$"
+end)()
+
+--- The number of `#`s on a markdown heading line, nil for anything else.
+---@param line string
+---@return integer|nil
+local function heading_level(line)
+  local hashes = line:match("^(#+)%s")
+  return hashes and #hashes
+end
+
+--- Put the stamped entries of one group newest first, in place.
+---
+--- `table.sort` is not stable, so the original position is the tiebreak: two
+--- captures inside one minute share a stamp, and they keep the order they were
+--- typed in instead of swapping on the next capture. An entry without a stamp
+--- is hand-written (or `g:tangent_timestamp = 0`): it never moves, and the
+--- stamped entries are ordered among the positions the stamped ones hold.
+---@param slots { lines: string[], stamp: string|nil, gap: integer }[]
+local function order_group(slots)
+  local stamped = {}
+  for position, slot in ipairs(slots) do
+    if slot.stamp then
+      stamped[#stamped + 1] = { lines = slot.lines, stamp = slot.stamp, position = position }
+    end
+  end
+  if #stamped < 2 then
+    return
+  end
+
+  table.sort(stamped, function(a, b)
+    if a.stamp ~= b.stamp then
+      return a.stamp > b.stamp
+    end
+    return a.position < b.position
+  end)
+
+  local n = 0
+  for _, slot in ipairs(slots) do
+    if slot.stamp then
+      n = n + 1
+      slot.lines = stamped[n].lines
+      slot.stamp = stamped[n].stamp
+    end
+  end
+end
+
+--- `lines` with the section's entries newest first.
+---
+--- Pure: a new list, the input untouched, and a section already in order comes
+--- back byte for byte. A *group* is the run of entries that a heading, a
+--- comment or a prose line separates, so a `### Goal:` block keeps its own
+--- entries and the headings stay where they are; blank lines between entries are
+--- layout and are re-emitted in the position they held.
+---@param lines string[]
+---@return string[]
+local function order(lines)
+  local at
+  for i, line in ipairs(lines) do
+    if line:match(SECTION_LINE) then
+      at = i
+      break
+    end
+  end
+  if not at then
+    return lines
+  end
+
+  -- The section runs to the next heading of the same or a higher level: a
+  -- `### Goal:` inside it belongs to it, `## Operations` does not.
+  local stop = #lines + 1
+  for i = at + 1, #lines do
+    local level = heading_level(lines[i])
+    if level and level <= 2 then
+      stop = i
+      break
+    end
+  end
+
+  local out = {}
+  for i = 1, at do
+    out[#out + 1] = lines[i]
+  end
+
+  local cursor = at + 1
+  while cursor < stop do
+    if not lines[cursor]:match(BULLET) then
+      out[#out + 1] = lines[cursor]
+      cursor = cursor + 1
+    else
+      local slots = {}
+      while cursor < stop and lines[cursor]:match(BULLET) do
+        local slot = { lines = { lines[cursor] }, gap = 0 }
+        cursor = cursor + 1
+        -- The entry's own lines: up to the next bullet, heading or blank. An
+        -- unindented continuation is part of the entry too -- entries typed
+        -- before the two-space convention exist in the vault.
+        while
+          cursor < stop
+          and lines[cursor]:match("%S")
+          and not lines[cursor]:match(BULLET)
+          and not heading_level(lines[cursor])
+        do
+          slot.lines[#slot.lines + 1] = lines[cursor]
+          cursor = cursor + 1
+        end
+        slot.stamp = slot.lines[#slot.lines]:match(STAMP)
+        while cursor < stop and not lines[cursor]:match("%S") do
+          slot.gap = slot.gap + 1
+          cursor = cursor + 1
+        end
+        slots[#slots + 1] = slot
+      end
+      order_group(slots)
+      for _, slot in ipairs(slots) do
+        for _, line in ipairs(slot.lines) do
+          out[#out + 1] = line
+        end
+        for _ = 1, slot.gap do
+          out[#out + 1] = ""
+        end
+      end
+    end
+  end
+
+  for i = stop, #lines do
+    out[#out + 1] = lines[i]
+  end
+  return out
+end
+
+-- Ordering is applied where every capture already passes. The engine's `insert`
+-- is what the float's <CR> (note-capture's commit_float -> M.append),
+-- `:TangentAppend` and M.insert below all go through, and the write path has to
+-- stay the engine's: it is the one that knows about loaded buffers and the
+-- atomic temp-file rename. So the ordering extends that function for this one
+-- heading; `#### Tasks` and `## Log` are handed back untouched.
+local engine_insert = core.insert
+function core.insert(lines, heading, bullets, place)
+  local out = engine_insert(lines, heading, bullets, place)
+  if heading ~= HEADING then
+    return out
+  end
+  return order(out)
+end
+
+--- Insert `bullets` into the parking lot, then order the section newest first.
+---
+--- Insertion-then-ordering is what makes this one rule. The insert point keeps
+--- doing its job -- after the section's last non-blank line, so a trailing
+--- `### Goal:` heading still owns the entry (the weekly note groups by goal) and
+--- the blank line before the next `##` stays -- and the order becomes a property
+--- of the section rather than of the keystroke that added one entry.
+---@param lines string[]
+---@param bullets string[]
+---@return string[]
 function M.insert(lines, bullets)
   return core.insert(lines, HEADING, bullets)
 end

@@ -24,7 +24,7 @@ Nvim is a client-server pair (`:h tui.txt`): `nvim` starts the UI client (owns t
 `<leader>nT`/`<Super>t`/`Ctrl+Space Shift+T` append to today's daily note `## Tangent Parking Lot`. Workflow: `docs/guide/tangent-capture.md`; self-check `home/.config/nvim/lua/custom/tangent-capture_test.lua` (`./smoke.sh`).
 - Section is the inbox deliberately; weekly note template + `~/notes/scripts/extract_weekly_tangents.py` read exactly it.
 - Timestamps local (vault dates are local; UTC misdates evening tangents).
-- Entries go after the section's last non-blank line (trailing `### Goal:` then captures; blank before next `##` stays).
+- Entries go after the section's last non-blank line (trailing `### Goal:` then captures; blank before next `##` stays), then the run of entries they join is ordered **newest first** by stamp — so the insert point never moves and order is a property of the section. Groups are split by headings/comments/prose (`### Goal:` keeps its own); blank lines between entries are layout. Equal stamps (one minute) keep capture order; an unstamped entry never moves. Implemented by extending `note-capture`'s `insert` for this one heading in `tangent-capture.lua`: the float's `<CR>` calls the engine's append directly, so a second write path would be the only alternative.
 - Write through the buffer if file already open (else file write gets reverted on next `:w`); otherwise temp-file + rename.
 
 ### Daily note navigation and capture

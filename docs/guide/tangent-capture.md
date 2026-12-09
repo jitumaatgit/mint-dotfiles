@@ -27,7 +27,8 @@ Today's daily note, in the `## Tangent Parking Lot` section:
 ## Tangent Parking Lot
 
 <!-- Optional: group entries under '### Goal: <name>' — the weekly note then groups them by goal. -->
-- the thought that arrived (2026-10-08 17:57)
+- the second thought of the day (2026-10-08 17:57)
+- the first thought of the day (2026-10-08 09:12)
 
 ## Operations
 ```
@@ -40,10 +41,22 @@ file would be a second convention for the same idea.
 
 Rules the format follows:
 
-- The entry goes after the **last non-blank line of the section**, not directly
-  under the heading. A trailing `### Goal: <name>` heading therefore captures
-  the entry — which is how the weekly note is able to group them — and the blank
-  line separating the section from the next `##` heading stays put.
+- The entries read **newest first**. A capture is inserted where it always was
+  — after the section's last non-blank line — and the run of entries it joins is
+  then ordered by its `(YYYY-MM-DD HH:MM)` stamp, newest at the top. So a
+  trailing `### Goal: <name>` heading still captures the entry (which is how the
+  weekly note groups them) and the blank line separating the section from the
+  next `##` heading stays put, while the order becomes a property of the section
+  instead of of the keystroke that added one line.
+- Entries are ordered **inside a group**: a heading (`### Goal:`), a comment or a
+  prose line separates groups, so a goal block keeps its own entries and the
+  headings never move. Blank lines between entries are layout and stay where they
+  are. A section that arrives out of order is repaired the next time something is
+  captured into it.
+- Two captures in the same minute share a stamp (`(YYYY-MM-DD HH:MM)` is minute
+  precision), and an equal stamp keeps capture order rather than swapping. An
+  entry without a stamp — hand-written, or with `g:tangent_timestamp = 0` — never
+  moves; the dated entries are ordered around it.
 - A missing section is appended at the end of the file. A missing *file* is
   created: obsidian.nvim makes it first, so it gets the vault's template and
   frontmatter, and the template file is copied verbatim only if that is
