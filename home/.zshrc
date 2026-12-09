@@ -600,11 +600,17 @@ capture() {
   trap - EXIT INT TERM
 }
 
-# Tern debug verbosity
-export STENCIL_LOG=debug
-export GDK_SYNCHRONIZE=1
-export STENCIL_LOG_DIR="$HOME/.local/state/tern/logs"
+# Tern debug verbosity (disabled 2026-11-06; re-enable by uncommenting)
+# export STENCIL_LOG=debug
+# export GDK_SYNCHRONIZE=1
+# export STENCIL_LOG_DIR="$HOME/.local/state/tern/logs"
 
 # Default editor for CLI tools
 export EDITOR="nvim"
 export VISUAL="neovide"
+
+# pandoc: default to 120-column Markdown wrapping (pandoc 3.1.3 has no global
+# defaults file; explicit --columns/--wrap later on the command line still win)
+pandoc() {
+  command pandoc --wrap=auto --columns=120 "$@"
+}
