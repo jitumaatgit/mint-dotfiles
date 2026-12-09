@@ -18,6 +18,6 @@ return {
     -- char = "⋮",
     -- char = "",
     char = "║",
-    virtcolumn = "120",
+    virtcolumn = "121",
   },
 }
