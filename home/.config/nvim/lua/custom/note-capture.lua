@@ -346,6 +346,42 @@ local function is_heading(line, heading)
   return line:match("^" .. hashes .. "%s+" .. vim.pesc(name) .. "%s*$") ~= nil
 end
 
+--- The line a `"head"` insert goes before: the first line of the section's own
+--- content.
+---
+--- A blank line or an HTML comment directly under the heading is not content
+--- -- the daily template may put a note there -- so a capture goes below that
+--- preamble and above the first entry, sub-heading or prose line. That is what
+--- keeps the section's loose entries one contiguous group instead of leaving a
+--- new entry stranded above the comment. A section with no content at all
+--- reports the line after the heading (and its comment), so the blank line
+--- before the next `##` stays where it is.
+---@param lines string[]
+---@param at integer line the section's heading is on
+---@param stop integer first line after the section
+---@return integer
+local function head_index(lines, at, stop)
+  local after_comment = at
+  local in_comment = false
+  for i = at + 1, stop - 1 do
+    local line = lines[i]
+    if in_comment then
+      after_comment = i
+      if line:find("-->", 1, true) then
+        in_comment = false
+      end
+    elseif line:match("^%s*$") then
+      -- Blank: layout, not content.
+    elseif line:match("^%s*<!%-%-") then
+      after_comment = i
+      in_comment = line:find("-->", 1, true) == nil
+    else
+      return i
+    end
+  end
+  return after_comment + 1
+end
+
 --- Insert `bullets` into the section of `lines` headed by `heading`.
 ---
 --- Pure: returns a new list and never touches its input, so it can be
@@ -353,21 +389,26 @@ end
 ---
 --- Where the entry lands is `place`:
 ---   * `"bottom"` (the default) after the last non-blank line of the section,
----     which matters in two ways: a trailing `### Goal: <name>` heading keeps
----     capturing entries (the weekly note groups by goal), and the blank line
----     separating the section from the next heading stays where it is.
+---     which keeps the blank line separating the section from the next heading
+---     where it is, and lets a section that ends in a sub-heading capture into
+---     that sub-section.
 ---   * `"top"` immediately under the heading line. A section that carries
 ---     `##### Goal:` subsections must not have loose entries appended after
 ---     them -- `#### Tasks` would file a new task under somebody's goal -- so
 ---     its capture goes straight under the heading, and going there every time
 ---     also reads as reverse chronological order (newest first).
+---   * `"head"` the top of the section's own content: below the heading and any
+---     comment/blank preamble under it, above the first entry and above every
+---     sub-heading. A section that groups entries under `### Goal:` headings
+---     must not capture a loose entry into whichever goal happens to be last,
+---     and this is the placement that keeps those loose entries together.
 --- A section of any depth can be named -- the search stops at the next heading
 --- of the same or a higher level, so `#### Tasks` runs to the `## Notepad`
 --- that follows it. A missing section is appended at the end of the file.
 ---@param lines string[]
 ---@param heading string
 ---@param bullets string[]
----@param place "top"|"bottom"|nil
+---@param place "top"|"head"|"bottom"|nil
 ---@return string[]
 function M.insert(lines, heading, bullets, place)
   local out = {}
@@ -412,6 +453,8 @@ function M.insert(lines, heading, bullets, place)
     -- even when the section is otherwise empty this stays a heading + entry
     -- with no blank in between, matching how the template writes the section.
     last = at
+  elseif place == "head" then
+    last = head_index(out, at, stop) - 1
   else
     last = at
     for i = at + 1, stop - 1 do
@@ -608,7 +651,7 @@ end
 ---@param path string|nil
 ---@param heading string
 ---@param bullets string[]
----@param place "top"|"bottom"|nil
+---@param place "top"|"head"|"bottom"|nil
 ---@return string|nil path, string|nil err
 function M.append(path, heading, bullets, place)
   if type(bullets) ~= "table" or #bullets == 0 then
@@ -656,7 +699,7 @@ end
 ---@field label string         what a confirmation says: "Task"
 ---@field title string         border label: "Task > "
 ---@field heading string       section the entry lands in: "#### Tasks"
----@field place "top"|"bottom"|nil where in the section the entry lands; "top" = right under the heading (newest first), nil = the section's end
+---@field place "top"|"head"|"bottom"|nil where in the section the entry lands; "top" = right under the heading, "head" = below the heading's comment/blank preamble, nil = the section's end
 ---@field bullet fun(text: string): string[]
 
 ---@class CaptureState

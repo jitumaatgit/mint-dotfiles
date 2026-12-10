@@ -110,10 +110,12 @@ end
 --- Put the stamped entries of one group newest first, in place.
 ---
 --- `table.sort` is not stable, so the original position is the tiebreak: two
---- captures inside one minute share a stamp, and they keep the order they were
---- typed in instead of swapping on the next capture. An entry without a stamp
---- is hand-written (or `g:tangent_timestamp = 0`): it never moves, and the
---- stamped entries are ordered among the positions the stamped ones hold.
+--- captures inside one minute share a stamp, and an equal stamp keeps the order
+--- the entries already have in the file rather than swapping them. A fresh
+--- capture sits at the top of the group, so the newest of an equal-minute pair
+--- leads. An entry without a stamp is hand-written (or
+--- `g:tangent_timestamp = 0`): it never moves, and the stamped entries are
+--- ordered among the positions the stamped ones hold.
 ---@param slots { lines: string[], stamp: string|nil, gap: integer }[]
 local function order_group(slots)
   local stamped = {}
@@ -242,18 +244,21 @@ function core.insert(lines, heading, bullets, place)
   return order(out)
 end
 
---- Insert `bullets` into the parking lot, then order the section newest first.
+--- Insert `bullets` at the top of the parking lot, then order it newest first.
 ---
---- Insertion-then-ordering is what makes this one rule. The insert point keeps
---- doing its job -- after the section's last non-blank line, so a trailing
---- `### Goal:` heading still owns the entry (the weekly note groups by goal) and
---- the blank line before the next `##` stays -- and the order becomes a property
---- of the section rather than of the keystroke that added one entry.
+--- Placement is the engine's `"head"`: below the heading (and any note a
+--- template puts under it), above the first entry and above every `### Goal:`
+--- sub-heading. Capturing at the section's end would file an untagged tangent
+--- under whichever goal happened to be written last -- a goal it does not
+--- belong to -- and would leave the section's loose entries split into a group
+--- above and a group below each heading. `"head"` keeps them one contiguous
+--- group, and insertion-then-ordering is what makes newest-first a property of
+--- the section rather than of the keystroke that added one entry.
 ---@param lines string[]
 ---@param bullets string[]
 ---@return string[]
 function M.insert(lines, bullets)
-  return core.insert(lines, HEADING, bullets)
+  return core.insert(lines, HEADING, bullets, "head")
 end
 
 --- Append `text` to the parking lot.
@@ -267,7 +272,7 @@ function M.append(text)
     return nil
   end
 
-  return core.append(M.target_path(), HEADING, M.bullet(text))
+  return core.append(M.target_path(), HEADING, M.bullet(text), "head")
 end
 
 --- The one mode this capture has. Built per call so `g:tangent_prompt` is read
@@ -281,6 +286,7 @@ local function modes()
       title = cfg().prompt,
       heading = HEADING,
       bullet = M.bullet,
+      place = "head",
     },
   }
 end

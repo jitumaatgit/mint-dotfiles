@@ -7,8 +7,8 @@
 -- append test points g:tangent_parking_lot_path at a temp file so the real
 -- vault is never touched.
 --
--- Cases that pin a decision rather than a bug: the insert-point rules (after
--- the section comment, under a trailing `### Goal:` heading, blank line before
+-- Cases that pin a decision rather than a bug: the insert-point rules (below
+-- the section comment, above every `### Goal:` sub-heading, blank line before
 -- the next `##` preserved) and the invariant block, which is the whole reason
 -- the float is a scratch buffer.
 
@@ -168,8 +168,11 @@ check("exactly one line added", #out, #daily + 1)
 
 local goal = { "## Tangent Parking Lot", "- a", "### Goal: stay sober", "- b", "", "## Next" }
 out = M.insert(goal, { "- c" })
-check("entry lands under the trailing goal heading", out[5], "- c")
-check("unknown-grouped entry stays above the blank separator", out[6], "")
+check("a capture goes above the first goal heading", out[2], "- c")
+check("the loose entry keeps its place below it", out[3], "- a")
+check("the goal heading and its entry are untouched", joined({ out[4], out[5] }, "|"), "### Goal: stay sober|- b")
+check("the capture never lands in a goal block", index_of(out, "### Goal: stay sober") > index_of(out, "- c"), true)
+check("the blank line before the next heading survives", out[6], "")
 check("next heading stays last", out[7], "## Next")
 
 out = M.insert({ "# note", "body", "", "" }, { "- x" })
@@ -183,11 +186,13 @@ check("empty section gets the entry directly", out[2], "- e")
 check("empty section keeps its blank line", out[3], "")
 
 print("-- ordering (newest first)")
--- The rule: a capture is inserted where the section ends -- after its last
--- non-blank line -- and the group of entries it joins is then ordered by its
--- `(YYYY-MM-DD HH:MM)` stamp, newest first. A group is what a heading, a
--- comment or a prose line separates, so `### Goal:` blocks keep their own
--- entries; blank lines are layout and stay where they are.
+-- The rule: a capture is inserted at the top of the section's own entries --
+-- below the heading and any comment the template puts under it, above the
+-- first entry and above every `### Goal:` sub-heading -- and the group it
+-- joins is then ordered by its `(YYYY-MM-DD HH:MM)` stamp, newest first. A
+-- group is what a heading, a comment or a prose line separates, so `###
+-- Goal:` blocks keep their own entries; blank lines are layout and stay where
+-- they are.
 
 -- 1. The first capture of a day, in the template's section.
 local fresh = {
@@ -215,22 +220,23 @@ check(
 )
 check("a second capture adds exactly one line", #second, #out + 1)
 
--- 2b. Two captures in the same minute: the stamp has minute precision, so an
--- equal stamp is not a tie to break -- capture order is kept.
+-- 2b. Two captures in the same minute: the stamp has minute precision, so the
+-- tie is settled by the file's own order. A fresh capture sits at the top, so
+-- the newest of the pair leads and nothing is swapped.
 out = M.insert({
   "## Tangent Parking Lot",
   "- typed first (2026-12-08 10:15)",
   "- typed second (2026-12-08 10:15)",
 }, { "- typed third (2026-12-08 10:15)" })
 check(
-  "equal stamps keep the order they were typed in",
+  "equal stamps keep the newest capture on top",
   joined(out, "|"),
-  "## Tangent Parking Lot|- typed first (2026-12-08 10:15)|- typed second (2026-12-08 10:15)|- typed third (2026-12-08 10:15)"
+  "## Tangent Parking Lot|- typed third (2026-12-08 10:15)|- typed first (2026-12-08 10:15)|- typed second (2026-12-08 10:15)"
 )
 
--- 3. Captures across `### Goal:` blocks: the new entry lands under the trailing
--- goal heading (so the weekly note still groups it) and is ordered inside that
--- block; the earlier block is not touched.
+-- 3. Captures across `### Goal:` blocks: the capture is a loose entry of the
+-- section, so it stays above the first heading and is ordered inside the
+-- section's own group; no goal block is touched.
 local goals_section = {
   "## Tangent Parking Lot",
   "### Goal: stay sober",
@@ -241,15 +247,53 @@ local goals_section = {
   "## Operations",
 }
 out = M.insert(goals_section, { "- newest idea (2026-12-08 11:00)" })
-check("a capture lands under the trailing goal heading", out[5], "- newest idea (2026-12-08 11:00)")
-check("the newer capture leads its own goal block", out[6], "- work idea (2026-12-08 10:00)")
-check("an earlier goal block keeps its entry", out[3], "- sober idea (2026-12-08 09:00)")
+check("a capture lands above the first goal heading", out[2], "- newest idea (2026-12-08 11:00)")
+check("the capture does not enter a goal block", index_of(out, "### Goal: stay sober"), 3)
 check(
-  "goal headings stay above the captures",
-  joined({ out[2], out[4] }, "|"),
-  "### Goal: stay sober|### Goal: find work"
+  "goal headings stay above their entries",
+  joined({ out[3], out[4], out[5], out[6] }, "|"),
+  "### Goal: stay sober|- sober idea (2026-12-08 09:00)|### Goal: find work|- work idea (2026-12-08 10:00)"
 )
 check("the blank line before the next heading survives", out[7], "")
+check("a capture into a grouped section adds exactly one line", #out, #goals_section + 1)
+
+-- 3b. The template's comment under the heading is preamble, not content: the
+-- capture goes below it and above the loose entries that are already there, so
+-- the comment does not split the section's top-level group in two.
+local grouped = {
+  "## Tangent Parking Lot",
+  "<!-- Optional: group entries under '### Goal: <name>' -->",
+  "",
+  "- older loose thought (2026-12-08 09:00)",
+  "### Goal: stay sober",
+  "- sober idea (2026-12-08 10:00)",
+  "",
+  "## Operations",
+}
+out = M.insert(grouped, { "- newer loose thought (2026-12-08 11:00)" })
+check("the section comment stays first", out[2], grouped[2])
+check("capture goes below the section comment", out[3], "")
+check("capture goes above the existing loose entry", out[4], "- newer loose thought (2026-12-08 11:00)")
+check("the older loose entry follows, newest first", out[5], "- older loose thought (2026-12-08 09:00)")
+check("the first goal heading comes after the loose group", out[6], "### Goal: stay sober")
+check("the goal's entry is untouched", out[7], "- sober idea (2026-12-08 10:00)")
+check("the section's tail is unchanged", joined({ out[8], out[9] }, "|"), "|## Operations")
+out = M.insert(out, { "- newest loose thought (2026-12-08 12:00)" })
+check("a second loose capture leads the loose group", out[4], "- newest loose thought (2026-12-08 12:00)")
+check("the loose group stays together above the first heading", out[6], "- older loose thought (2026-12-08 09:00)")
+check("no goal entry moved on the second capture", out[8], "- sober idea (2026-12-08 10:00)")
+
+-- 3c. A multi-line HTML comment is preamble too: the capture follows it rather
+-- than being stranded above it.
+out = M.insert({
+  "## Tangent Parking Lot",
+  "<!-- two",
+  "     lines -->",
+  "### Goal: get a job",
+  "- job idea (2026-12-08 09:00)",
+}, { "- loose (2026-12-08 10:00)" })
+check("a multi-line comment is preamble, not content", out[4], "- loose (2026-12-08 10:00)")
+check("the goal heading stays below the loose capture", out[5], "### Goal: get a job")
 
 -- 4. A capture after a wrapped long entry: the newest capture goes above it and
 -- the long entry moves as one, stamp included.
@@ -303,26 +347,24 @@ check(
   "|## Operations"
 )
 
--- The insert point did not move: an entry nothing can date stays where it lands.
+-- An entry nothing can date keeps the place it lands in: the top of the
+-- section's content, above the loose entries that are already there.
 vim.g.tangent_timestamp = 0
-out = M.insert(
-  { "## Tangent Parking Lot", "- hand written", "", "## Operations" },
-  M.bullet("captured without a stamp")
-)
-check("a stamp-less capture lands after the section's last line", out[3], "- captured without a stamp")
+local unstamped = M.bullet("captured without a stamp")
+out = M.insert({ "## Tangent Parking Lot", "- hand written", "", "## Operations" }, unstamped)
+check("a stamp-less capture leads the loose group", out[2], "- captured without a stamp")
+check("the hand-written entry follows it", out[3], "- hand written")
 check("the blank separator survives a stamp-less capture", out[4], "")
--- A hand-written entry keeps its place; the dated ones are ordered around it.
+-- A hand-written entry keeps its place below the fresh capture; the dated ones
+-- are ordered among themselves.
 out = M.insert({
   "## Tangent Parking Lot",
   "- hand written",
   "- dated (2026-12-08 09:00)",
 }, { "- newer (2026-12-08 12:00)" })
-check("a hand-written entry keeps its position", out[2], "- hand written")
-check(
-  "dated entries are ordered around it",
-  joined({ out[3], out[4] }, "|"),
-  "- newer (2026-12-08 12:00)|- dated (2026-12-08 09:00)"
-)
+check("a stamp-less capture sits above a hand-written entry", out[2], "- newer (2026-12-08 12:00)")
+check("a hand-written entry keeps its position", out[3], "- hand written")
+check("dated entries are ordered below it", out[4], "- dated (2026-12-08 09:00)")
 vim.g.tangent_timestamp = nil
 
 -- Through the write path the stamp comes from the clock, so what is pinned is
@@ -347,8 +389,7 @@ local second_stamp = second_at > 0 and written[second_at]:match("(%d%d%d%d%-%d%d
 check("both captures landed in the section", first_at > 0 and second_at > 0, true)
 check(
   "same-day captures read newest first",
-  (second_stamp > first_stamp and second_at < first_at)
-  or (second_stamp <= first_stamp and second_at > first_at),
+  (second_stamp >= first_stamp and second_at < first_at) or (second_stamp < first_stamp and second_at > first_at),
   true
 )
 check(
