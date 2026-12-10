@@ -59,9 +59,10 @@ The rule lives in the profile, not in this repo:
 `mozLz40\0`, a little-endian `uint32` uncompressed size, then one LZ4 block
 holding `{"routes":[{"id","reference","openIn","matchType"}],"defaultRouteExternal":…}`.
 Routes are tried in order and the first match wins; `contains` is a
-case-insensitive substring test on the URI. The older `127.0.0.1` rule (still
-in place, sending every other loopback URL to the most recent space) therefore
-sits *after* the `localhost:8081` rule.
+case-insensitive substring test on the URI. The route editor appends, so the
+older `127.0.0.1` rule (every other loopback URL → most recent space) stays
+first — harmless here, since neither reference is a substring of the other's
+URLs. Two rules that can match the same URL need the more specific one on top.
 
 Zen reads that file once, in the routing manager's constructor, and
 `saveRoutes()` writes the whole in-memory table back. Consequences:
@@ -74,6 +75,11 @@ Zen reads that file once, in the routing manager's constructor, and
 ```sh
 xdg-open http://localhost:8081/     # expect a small Little Zen window, not a tab
 ```
+
+Observed (2026-12-10): with the rule in place, `xdg-open http://localhost:8081/`
+raises a `Prompt Optimizer — Little Zen` window instead of adding a tab to the
+space, and the window carries an "Opened in Little Zen" hint whose *Open in*
+control moves the page to a full window (`Ctrl+W` closes it).
 
 `127.0.0.1:8081` does *not* match this rule — the loopback rule catches it
 first. Add a second `contains` rule for `127.0.0.1:8081` on the same "Open it
