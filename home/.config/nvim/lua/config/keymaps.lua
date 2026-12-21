@@ -28,6 +28,30 @@ vim.keymap.set("n", "gk", [[?^#\+ .*<CR>]], { desc = "Previous markdown heading"
 -- Pressing Esc clears search highlight
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<cr>")
 
+-- Search the last yanked text (`"0`) from Normal mode: `<leader>*` sets the
+-- search pattern literally like visual `*` and jumps to the next occurrence;
+-- `n`/`N` continue. Handles charwise, linewise and multi-line yanks; a count
+-- jumps to the [count]th occurrence.
+vim.keymap.set("n", "<leader>*", function()
+  local info = vim.fn.getreginfo("0")
+  local lines = vim.tbl_map(function(line)
+    return (line:gsub("\\", "\\\\"))
+  end, info.regcontents)
+  local text = table.concat(lines, "\\n")
+  if text == "" then
+    vim.notify("No yanked text to search", vim.log.levels.WARN)
+    return
+  end
+  local pattern = "\\V" .. text
+  vim.fn.setreg("/", pattern)
+  vim.fn.histadd("/", pattern)
+  vim.v.searchforward = 1
+  local ok = pcall(vim.cmd, ("normal! %dn"):format(vim.v.count1))
+  if not ok then
+    vim.notify("No match for yanked text", vim.log.levels.WARN)
+  end
+end, { desc = "Search next occurrence of last yanked text" })
+
 -- Add undo break-points
 map("i", ",", ",<c-g>u")
 map("i", ".", ".<c-g>u")
