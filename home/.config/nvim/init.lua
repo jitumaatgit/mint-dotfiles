@@ -29,8 +29,8 @@ require("custom.omp-prompt").setup()
 require("custom.random-note")
 -- Seed new vault notes with their creation-day daily note
 require("custom.daily-related-link").setup()
--- Go to today's daily note (`<leader>nD`, or the system-wide nvim-daily-note)
--- and catch tasks and log entries into it on the way in (`<leader>nA`).
+-- `<leader>nD` / `:DailyNoteFor` open a daily note for any typed date; `:DailyNote`,
+-- `<Super>d` and nvim-daily-note go to today's; `<leader>nA` captures a task/log.
 require("custom.daily-note").setup()
 -- Keep today's "## Notes created today" and "## Notes modified today" sections
 -- current whenever a note is written (`:NotesMadeToday` rebuilds them by hand

@@ -1,10 +1,11 @@
 -- daily-note.lua
 --
--- Two things, both about today's daily note:
---
---   * going there -- `:DailyNote`, `<leader>nD`, or the system-wide
---     nvim-daily-note script. A window already showing the note is focused
---     instead of being opened a second time.
+--   * going to a daily note -- `:DailyNoteFor [YYYY-MM-DD]` and `<leader>nD`
+--     open or create the note for any date (prompting via `vim.ui.input`
+--     when none is given) from that day's weekday/Saturday/Sunday template.
+--     Today's note keeps `:DailyNote`, `<leader>nt` (`:ObsidianToday`) and
+--     the system-wide nvim-daily-note script (`M.open()`). A window already
+--     showing a note is focused instead of being opened a second time.
 --   * catching what lands in it -- a float with a `<Tab>` between `#### Tasks`
 --     (a `- [ ]` checkbox, the convention the vault's task tooling reads) and
 --     `## Log` (a `- **HH:MM**` line), because those are the two sections of
@@ -99,6 +100,25 @@ local function note_window(buf)
   end
 end
 
+--- Focus the window already showing `path` (in any tabpage), or put its loaded
+--- buffer in the current window when nothing displays it. Returns false when
+--- no buffer holds `path`.
+---@param path string
+---@return boolean
+local function focus_loaded(path)
+  local buf = core.buffer_for(path)
+  if not buf then
+    return false
+  end
+  local win = note_window(buf)
+  if win then
+    vim.api.nvim_set_current_win(win)
+  else
+    vim.api.nvim_win_set_buf(0, buf)
+  end
+  return true
+end
+
 --- Open today's daily note, focusing the window that already shows it.
 ---
 --- "Focus, do not duplicate" is the whole requirement: `:edit` on a note that
@@ -110,17 +130,7 @@ end
 ---@return string path
 function M.open()
   local path = core.daily_note_path()
-
-  local buf = core.buffer_for(path)
-  if buf then
-    local win = note_window(buf)
-    if win then
-      vim.api.nvim_set_current_win(win)
-      return path
-    end
-    -- Loaded but hidden: it goes in the current window, because that is where
-    -- the user asked for it.
-    vim.api.nvim_win_set_buf(0, buf)
+  if focus_loaded(path) then
     return path
   end
 
@@ -141,6 +151,94 @@ function M.open()
   core.render_daily_note(path)
   vim.cmd.edit(vim.fn.fnameescape(path))
   return path
+end
+
+--- Parse `input` into noon local epoch time and a canonical `YYYY-MM-DD`
+--- string, or nil when it is not a real calendar day. `os.time` silently
+--- normalises 2026-02-30 into March, so the round-trip check is what rejects
+--- impossible dates. Accepts `-` or `/` separators and unpadded month/day;
+--- noon keeps the date clear of DST and midnight edges.
+---@param input string
+---@return integer|nil ts, string|nil date
+local function parse_date(input)
+  if type(input) ~= "string" then
+    return nil
+  end
+  local y, m, d = vim.trim(input):gsub("/", "-"):match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
+  if not y then
+    return nil
+  end
+  y, m, d = tonumber(y), tonumber(m), tonumber(d)
+  if m < 1 or m > 12 or d < 1 or d > 31 then
+    return nil
+  end
+  local ts = os.time({ year = y, month = m, day = d, hour = 12 })
+  if not ts or os.date("%Y-%m-%d", ts) ~= string.format("%04d-%02d-%02d", y, m, d) then
+    return nil
+  end
+  return ts, string.format("%04d-%02d-%02d", y, m, d)
+end
+
+--- Open (creating when missing) the daily note for `input` (e.g. "2026-12-25").
+---
+--- Filed under docs/30-dailynotes/YYYY/MM/YYYY-MM-DD.md via obsidian.nvim's
+--- daily_notes settings, built from that date's own weekday/Saturday/Sunday
+--- template, with its heading and `@due({date} ...)` tags stamped with that
+--- date -- never today. An existing note is never overwritten, and a window
+--- already showing it is focused rather than opening a second view.
+---@param input string
+---@return string|nil path, string|nil err
+function M.open_for_date(input)
+  local ts = parse_date(input)
+  if not ts then
+    local err = string.format("bad date %q, expected YYYY-MM-DD (a real calendar date)", tostring(input))
+    vim.notify(err, vim.log.levels.ERROR, { title = "Daily note" })
+    return nil, err
+  end
+
+  -- obsidian.nvim is lazy on ft=markdown: load it on demand so pressing the
+  -- keymap from a dashboard or non-markdown buffer still creates the note
+  -- through obsidian.nvim (frontmatter id/aliases/tags + template), not the
+  -- bare template copy. Falls back cleanly when the plugin is absent.
+  if package.loaded["obsidian"] == nil then
+    pcall(require, "obsidian")
+  end
+
+  local path = core.daily_note_path(ts)
+  if focus_loaded(path) then
+    return path
+  end
+
+  local obsidian = package.loaded["obsidian"]
+  if obsidian and obsidian.get_client then
+    core.apply_daily_template(ts)
+    pcall(function()
+      local client = obsidian.get_client()
+      if client._daily then
+        client:_daily(ts)
+      end
+    end)
+  end
+
+  local ok, err = core.ensure_file(path, ts)
+  if not ok then
+    vim.notify(err or ("could not create " .. path), vim.log.levels.ERROR, { title = "Daily note" })
+    return nil, err
+  end
+  core.render_daily_note(path, ts)
+  vim.cmd.edit(vim.fn.fnameescape(path))
+  return path
+end
+
+--- Prompt for a date with `vim.ui.input` and open/create its daily note.
+--- Cancelling (`<Esc>`) or confirming an empty prompt does nothing at all.
+function M.prompt_for_date()
+  vim.ui.input({ prompt = "Daily note date (YYYY-MM-DD): " }, function(input)
+    if input == nil or vim.trim(input) == "" then
+      return
+    end
+    M.open_for_date(input)
+  end)
 end
 
 --- Open the capture float. `<Tab>` switches between task and log.
@@ -168,8 +266,8 @@ end
 
 function M.setup()
   vim.keymap.set("n", "<leader>nD", function()
-    M.open()
-  end, { desc = "Open or focus today's daily note" })
+    M.prompt_for_date()
+  end, { desc = "Open or create daily note for a date" })
 
   vim.keymap.set("n", "<leader>nA", function()
     M.capture()
@@ -178,6 +276,17 @@ function M.setup()
   vim.api.nvim_create_user_command("DailyNote", function()
     M.open()
   end, { desc = "Open today's daily note, focusing the window already showing it" })
+
+  vim.api.nvim_create_user_command("DailyNoteFor", function(cmd)
+    if cmd.args ~= "" then
+      M.open_for_date(cmd.args)
+    else
+      M.prompt_for_date()
+    end
+  end, {
+    nargs = "?",
+    desc = "Open or create the daily note for a YYYY-MM-DD date (prompts when omitted)",
+  })
 
   vim.api.nvim_create_user_command("DailyNoteCapture", function(cmd)
     M.capture({ mode = cmd.args ~= "" and cmd.args or nil, oneshot = cmd.bang })

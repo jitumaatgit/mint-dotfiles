@@ -429,6 +429,119 @@ check("spring-forward: next day is the next calendar day", os.date("%Y-%m-%d", c
 check("offset 0 is today", os.date("%Y-%m-%d", core.daily_timestamp(0, fall)), "2026-11-01")
 check("offset -1 is the previous calendar day", os.date("%Y-%m-%d", core.daily_timestamp(-1, fall)), "2026-10-31")
 
+print("-- open_for_date")
+-- Redirect daily resolution into tmp while keeping the vault's YYYY/MM/ layout,
+-- so no check ever writes into the real ~/notes tree.
+local vault_daily_prefix = vim.fn.expand("~/notes/docs/30-dailynotes/")
+local sample_sat_ts = os.time({ year = 2026, month = 11, day = 28, hour = 12 })
+check(
+  "daily_note_path(ts) files under YYYY/MM/YYYY-MM-DD.md",
+  real_daily_note_path(sample_sat_ts):sub(- #"docs/30-dailynotes/2026/11/2026-11-28.md"),
+  "docs/30-dailynotes/2026/11/2026-11-28.md"
+)
+core.daily_note_path = function(ts)
+  local abs = real_daily_note_path(ts)
+  if package.loaded["obsidian"] then
+    return abs
+  end
+  return tmp .. "/dailies/" .. abs:sub(#vault_daily_prefix + 1)
+end
+
+local fri_path = M.open_for_date("2026-11-27")
+check("Friday note is PARA-filed under YYYY/MM/", fri_path, tmp .. "/dailies/2026/11/2026-11-27.md")
+local fri_text = joined(read(fri_path), "\n")
+check("Friday heading stamped", fri_text:find("# 2026-11-27 Friday", 1, true) ~= nil, true)
+check("weekday template body used", fri_text:find("get city team voucher from mead building", 1, true) ~= nil, true)
+check("weekday template is not Sunday's", fri_text:find("take morning lexapro", 1, true) == nil, true)
+check("Friday @due rendered for Friday", fri_text:find("@due(2026-11-27 21:30)", 1, true) ~= nil, true)
+check("no unrendered @due token in Friday note", fri_text:find("@due%({") == nil, true)
+
+local sat_path = M.open_for_date("2026-11-28")
+check("Saturday note is PARA-filed under YYYY/MM/", sat_path, tmp .. "/dailies/2026/11/2026-11-28.md")
+local sat_text = joined(read(sat_path), "\n")
+check("Saturday heading stamped", sat_text:find("# 2026-11-28 Saturday", 1, true) ~= nil, true)
+check("Saturday template used (leisure block)", sat_text:find("leisure block — hobby, games, or reading", 1, true) ~= nil,
+  true)
+check("Saturday keeps adderall", sat_text:find("adderall", 1, true) ~= nil, true)
+check("Saturday @due uses Saturday's date, not today's", sat_text:find("@due(2026-11-28 21:30)", 1, true) ~= nil, true)
+
+local sun_path = M.open_for_date("2026-11-29")
+check("Sunday note is PARA-filed under YYYY/MM/", sun_path, tmp .. "/dailies/2026/11/2026-11-29.md")
+local sun_text = joined(read(sun_path), "\n")
+check("Sunday heading stamped", sun_text:find("# 2026-11-29 Sunday", 1, true) ~= nil, true)
+check("Sunday takes morning lexapro", sun_text:find("take morning lexapro", 1, true) ~= nil, true)
+check("Sunday omits adderall", sun_text:find("adderall", 1, true) == nil, true)
+check("Sunday @due uses Sunday's date, not today's", sun_text:find("@due(2026-11-29 21:30)", 1, true) ~= nil, true)
+
+check("slash date is normalised", M.open_for_date("2027/1/2"), tmp .. "/dailies/2027/01/2027-01-02.md")
+check("leap day 2028-02-29 is accepted", M.open_for_date("2028-02-29") ~= nil, true)
+
+for _, bad in ipairs({ "2026-02-30", "2026-02-29", "2026-13-01", "2026-00-10", "2026-12-32", "not-a-date", "2026-11-27 extra", "26-11-27", "" }) do
+  notices = {}
+  local got, err = M.open_for_date(bad)
+  check("invalid date returns nil: " .. bad, got, nil)
+  check("invalid date returns an error string: " .. bad, type(err), "string")
+  check("invalid date notifies once: " .. bad, #notices, 1)
+end
+check("invalid 2026-02-30 was never created on disk", vim.fn.isdirectory(tmp .. "/dailies/2026/02"), 0)
+
+-- Existing notes are never overwritten, and a window showing one is focused.
+local sentinel = { "# 2026-11-28 Saturday", "", "my existing journal text", "- [ ] keep me" }
+vim.fn.writefile(sentinel, sat_path)
+vim.cmd.edit(vim.fn.fnameescape(sat_path))
+local sat_buf = vim.api.nvim_get_current_buf()
+vim.cmd("vsplit")
+local other_win_for_date = vim.api.nvim_get_current_win()
+vim.cmd.edit(vim.fn.fnameescape(other))
+check("existing note returns its path", M.open_for_date("2026-11-28"), sat_path)
+check("existing note content is byte-identical", joined(read(sat_path), "\n"), joined(sentinel, "\n"))
+check("focus moved to the window already showing the note", vim.api.nvim_get_current_win() ~= other_win_for_date, true)
+check("existing buffer reused, no duplicate buffer", vim.api.nvim_get_current_buf(), sat_buf)
+vim.cmd("only")
+
+-- The obsidian.nvim branch: template chosen from the target date's weekday,
+-- _daily(ts) used (never client:today()), and rendered against the filename.
+local daily_calls = {}
+local fake_client = {
+  opts = { daily_notes = {} },
+  daily_note_path = function(_, ts)
+    return tmp .. "/fake-client/" .. os.date("%Y/%m/%Y-%m-%d", ts) .. ".md"
+  end,
+  _daily = function(self, ts)
+    daily_calls[#daily_calls + 1] = { ts = ts, template = self.opts.daily_notes.template }
+    local p = self:daily_note_path(ts)
+    vim.fn.mkdir(vim.fn.fnamemodify(p, ":h"), "p")
+    vim.fn.writefile({
+      "---",
+      'id: "' .. os.date("%Y-%m-%d", ts) .. '"',
+      "---",
+      "",
+      "# {DATE}{DayOfTheWeek}",
+      "- [ ] x @due({date} 06:45)",
+    }, p)
+  end,
+}
+package.loaded["obsidian"] = { get_client = function() return fake_client end }
+local fake_path = M.open_for_date("2026-11-29")
+check("obsidian client _daily called once", #daily_calls, 1)
+check("obsidian client _daily got target date, not today", os.date("%Y-%m-%d", daily_calls[1].ts), "2026-11-29")
+check(
+  "obsidian daily_notes.template set to Sunday skeleton before _daily",
+  daily_calls[1].template,
+  vim.fn.expand("~/notes/docs/50-templates/sunday-dailynote-template.md")
+)
+check("obsidian-created note heading rendered", read(fake_path)[5], "# 2026-11-29 Sunday")
+check("obsidian-created note @due rendered", read(fake_path)[6], "- [ ] x @due(2026-11-29 06:45)")
+package.loaded["obsidian"] = nil
+
+-- ensure_file(path, ts) picks the template from ts even when the filename
+-- itself carries no date.
+local ensure_sat = tmp .. "/ensure-sat.md"
+check("ensure_file honors Saturday ts", core.ensure_file(ensure_sat, sample_sat_ts), true)
+check("ensure_file fallback stamps Saturday heading", read(ensure_sat)[1], "# 2026-11-28 Saturday")
+check("ensure_file fallback uses Saturday body", joined(read(ensure_sat), "\n"):find("leisure block", 1, true) ~= nil,
+  true)
+
 print("-- setup")
 vim.g.mapleader = " "
 M.setup()
@@ -439,10 +552,59 @@ local function map_for(desc)
     end
   end
 end
-check("<leader>nD is mapped", map_for("Open or focus today's daily note"), " nD")
+check("<leader>nD prompts for a date", map_for("Open or create daily note for a date"), " nD")
+check("<leader>nD no longer maps to today's note", map_for("Open or focus today's daily note"), nil)
 check("<leader>nA is mapped", map_for("Capture a task or log into today's daily note"), " nA")
 check(":DailyNote exists", vim.fn.exists(":DailyNote"), 2)
+check(":DailyNoteFor exists", vim.fn.exists(":DailyNoteFor"), 2)
 check(":DailyNoteCapture exists", vim.fn.exists(":DailyNoteCapture"), 2)
+
+local nD_cb
+for _, m in ipairs(vim.api.nvim_get_keymap("n")) do
+  if m.lhs == " nD" then
+    nD_cb = m.callback
+  end
+end
+check("<leader>nD has a callback", type(nD_cb), "function")
+local real_input = vim.ui.input
+local prompts = {}
+local reply = nil
+vim.ui.input = function(opts, cb)
+  prompts[#prompts + 1] = opts.prompt
+  cb(reply)
+end
+notices = {}
+nD_cb()
+check("<leader>nD prompts mentioning YYYY-MM-DD", prompts[1]:find("YYYY-MM-DD", 1, true) ~= nil, true)
+check("cancelling prompt notifies nothing and creates nothing", #notices, 0)
+reply = "   "
+nD_cb()
+check("blank prompt input cancels silently", #notices, 0)
+
+reply = "2026-11-28"
+vim.cmd("DailyNoteFor")
+local expected_sat = tmp .. "/dailies/2026/11/2026-11-28.md"
+check(":DailyNoteFor with no argument prompts and opens the date", vim.api.nvim_buf_get_name(0), expected_sat)
+vim.cmd("DailyNoteFor 2026-11-29")
+check(
+  ":DailyNoteFor with argument opens without prompting",
+  vim.api.nvim_buf_get_name(0),
+  tmp .. "/dailies/2026/11/2026-11-29.md"
+)
+check("argument form skipped vim.ui.input", #prompts, 3)
+vim.ui.input = real_input
+
+local real_open = M.open
+local open_called = false
+M.open = function()
+  open_called = true
+  return "today"
+end
+vim.cmd("DailyNote")
+check(":DailyNote still opens today's note via M.open()", open_called, true)
+M.open = real_open
+
+core.daily_note_path = real_daily_note_path
 
 vim.fn.delete(tmp, "rf")
 

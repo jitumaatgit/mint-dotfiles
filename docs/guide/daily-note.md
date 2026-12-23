@@ -1,8 +1,8 @@
-# daily note — going to today, and catching what lands in it
+# daily note — going to any date, going to today, and catching what lands in it
 
-Two keystrokes, both about today's daily note. One takes you there whether or
-not it is already open; the other puts a task or a log line into it while you
-are looking at something else.
+Three keystrokes around the daily note. Two take you to a note — any date you
+type, or today straight away — and the third puts a task or a log line into
+today's note while you are looking at something else.
 
 The tangent capture (`docs/guide/tangent-capture.md`) is the sibling feature and
 shares its whole write path. What this page adds is the *other* half of the day:
@@ -12,15 +12,17 @@ the note itself.
 
 | Trigger | Where | What it does |
 |---|---|---|
+| `<Leader>nD` | inside nvim | prompt for a date, then open (or create) that date's daily note |
+| `:DailyNoteFor [YYYY-MM-DD]` | inside nvim | open (or create) the given date's daily note; no argument prompts |
+| `<Leader>nt` | inside nvim | go to today's note (`:ObsidianToday`) |
 | `<Leader>d` | inside wezterm | go to today's note |
 | `<Leader>D` | inside wezterm | float for a task or log entry |
 | `<Super>d` | anywhere in the Cinnamon session | go to today's note |
 | `<Super>a` | anywhere in the Cinnamon session | float for a task or log entry |
-| `<Leader>nD` | inside nvim | go to today's note |
 | `<Leader>nA` | inside nvim | float for a task or log entry |
 | `:DailyNote` | inside nvim | go to today's note |
 | `:DailyNoteCapture [task\|log]` | inside nvim | the same float, optionally starting in one mode |
-| `nvim-daily-note [capture]` | any shell | what the two system-wide hotkeys run |
+| `nvim-daily-note [capture]` | any shell | what the system-wide hotkeys run |
 
 `<CR>` saves and closes; `<C-c>` closes and changes nothing. `<Esc>` never
 throws away a typed entry in one stroke: with text in the float the first
@@ -28,10 +30,48 @@ throws away a typed entry in one stroke: with text in the float the first
 empty float closes on a single `<Esc>`. `<Tab>` switches the float between task
 and log, and the border says which one the next keystroke will be.
 
-## Going to the daily note
+`nvim-daily-note`, `<Super>d` and `<Leader>d` go to today's note through
+`:DailyNote` and `M.open()` — they are unchanged by `<Leader>nD` becoming the
+date prompt. `<Leader>nA` still captures a task or log into today's note via
+`M.capture()` (`:DailyNoteCapture`).
 
-`:DailyNote` and `nvim-daily-note` look for the note rather than assuming it
-needs opening:
+### Opening a daily note for any typed date
+
+`<Leader>nD` (and `:DailyNoteFor` with no argument) opens `vim.ui.input` with the
+prompt `Daily note date (YYYY-MM-DD): `. Type a date and press `<CR>`:
+
+- **Accepted forms** — `YYYY-MM-DD` (`2026-12-25`), and also `/` separators or
+  unpadded month/day (`2026/12/25`, `2026-12-5`).
+- **Calendar-valid only** — impossible dates (`2026-02-30`, non-leap
+  `2026-02-29`, month `13`, day `32`) are refused with an error notification and
+  nothing is written to disk. `os.time`'s silent rollover to March is checked
+  against a round-trip format.
+- **Cancel or empty `<CR>`** — does nothing: no file, no window change, no
+  notification.
+- **PARA location** — `docs/30-dailynotes/YYYY/MM/YYYY-MM-DD.md`, resolved by
+  obsidian.nvim's `daily_notes.folder` and `date_format` (loaded on demand when
+  still lazy, so even from the dashboard the note gets obsidian.nvim's
+  frontmatter `id`, `aliases` and `daily-notes` tag).
+- **Template for *that* date** — `dailynote-template.md` Monday–Friday,
+  `saturday-dailynote-template.md` on Saturdays,
+  `sunday-dailynote-template.md` on Sundays. `apply_daily_template(ts)` is
+  pointed at that day before `client:_daily(ts)` (never `client:today()`)
+  creates the note, so `:DailyNoteFor 2026-11-28` never accidentally creates
+  today's note or copies today's template.
+- **Stamped for *that* date** — `# {DATE}{DayOfTheWeek}` becomes
+  `# 2026-11-28 Saturday`, and every `@due({date} ...)` on a task line becomes
+  that date (`@due(2026-11-28 21:30)`), never today's date.
+- **Existing notes are never overwritten** — if the note is already open in a
+  window in any tabpage, that window is focused; if loaded but hidden, its
+  buffer goes in the current window; otherwise it opens with `:edit`.
+
+`:DailyNoteFor 2026-12-25` skips the prompt and runs the same `M.open_for_date()`
+directly, which is also the function a script or test calls with a date string.
+
+## Going to today's note
+
+`:DailyNote` (and `nvim-daily-note` through it) look for today's note rather
+than assuming it needs opening:
 
 1. **A window already showing it** — that window is focused. This is the whole
    requirement: `:edit` on an already-displayed note would leave the same buffer
@@ -219,8 +259,9 @@ stanza for sessions that never load the plugin.
 | `daily_note_log_heading` | `## Log` | Section a log entry lands in. |
 | `daily_note_log_timestamp` | `1` | `0` writes the bare bullet, dropping `**HH:MM**`. |
 
-Commands: `:DailyNote` (focus the note), `:DailyNoteCapture [mode]` (float),
-`:DailyNoteCapture! [mode]` (float, quit when done — what a cold start runs).
+Commands: `:DailyNote` (today's note), `:DailyNoteFor [YYYY-MM-DD]` (typed date),
+`:DailyNoteCapture [mode]` (float), `:DailyNoteCapture! [mode]` (float, quit
+when done — what a cold start runs).
 
 ## Layout
 

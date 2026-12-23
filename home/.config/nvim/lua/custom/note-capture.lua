@@ -51,24 +51,26 @@ function M.flag(name, default)
   return value == true or value == 1 or value == "1" or value == "true"
 end
 
---- Today's daily note, resolved the way the vault actually lays it out.
+--- Daily note for `ts` (epoch seconds; nil = now), resolved the way the
+--- vault actually lays it out (docs/30-dailynotes/YYYY/MM/YYYY-MM-DD.md).
 ---
 --- obsidian.nvim is asked first when it is loaded, because it owns
 --- `daily_notes.folder` and `daily_notes.date_format` -- the mirror below is
 --- only for sessions that never load the plugin (a scratch buffer, a test).
+---@param ts integer|nil
 ---@return string
-function M.daily_note_path()
+function M.daily_note_path(ts)
   local obsidian = package.loaded["obsidian"]
   if obsidian and obsidian.get_client then
     local ok, path = pcall(function()
-      return obsidian.get_client():daily_note_path()
+      return obsidian.get_client():daily_note_path(ts)
     end)
     if ok and path then
       return tostring(path)
     end
   end
 
-  return string.format("%s/%s/%s.md", vim.fn.expand(VAULT), DAILY_SUBDIR, os.date(DAILY_FORMAT))
+  return string.format("%s/%s/%s.md", vim.fn.expand(VAULT), DAILY_SUBDIR, os.date(DAILY_FORMAT, ts or os.time()))
 end
 
 --- The daily-note skeleton for the day of `ts` (epoch seconds; nil = now):
@@ -191,10 +193,11 @@ end
 --- Fill a freshly created daily note: its `{DATE}{DayOfTheWeek}` heading and
 --- the `{date}` placeholder inside `@due(...)` on task lines.
 ---
---- One rule for every creator (`:ObsidianToday`, `<leader>nD`, the fallback
---- copy) is the point: a due authored once in the template becomes an absolute
---- local datetime on the day the note is for, and the task turns overdue at
---- that moment because `checkmate-due-notify` reads the same tag.
+--- One rule for every creator (`:ObsidianToday`, `:DailyNote`, `<leader>nD` /
+--- `:DailyNoteFor`, the fallback copy) is the point: a due authored once in the
+--- template becomes an absolute local datetime on the day the note is for, and
+--- the task turns overdue at that moment because `checkmate-due-notify` reads
+--- the same tag.
 ---
 --- The note's own filename is the authority for the date, not the clock: a
 --- note for yesterday (`:ObsidianToday -1`, a Python-recreated day) must not
@@ -279,13 +282,15 @@ function M.render_daily_note(path, ts)
   return true
 end
 
---- Create `path` when it does not exist yet.
+--- Create `path` when it does not exist yet, from the template for `ts`
+--- (epoch seconds; nil = now: weekday vs Saturday vs Sunday skeleton).
 ---
 --- Prefers obsidian.nvim, which applies the vault's folder, frontmatter and
 --- template rules; only falls back to copying the template verbatim.
 ---@param path string
+---@param ts integer|nil
 ---@return boolean ok, string|nil err
-function M.ensure_file(path)
+function M.ensure_file(path, ts)
   if uv.fs_stat(path) then
     return true
   end
@@ -298,21 +303,27 @@ function M.ensure_file(path)
 
   local obsidian = package.loaded["obsidian"]
   if obsidian and obsidian.get_client then
+    M.apply_daily_template(ts)
     local ok = pcall(function()
-      obsidian.get_client():today()
+      local client = obsidian.get_client()
+      if client._daily then
+        client:_daily(ts or os.time())
+      else
+        client:today()
+      end
     end)
     if ok and uv.fs_stat(path) then
-      M.render_daily_note(path)
+      M.render_daily_note(path, ts)
       return true
     end
   end
 
-  local template = vim.fn.expand(VAULT .. "/docs/50-templates/dailynote-template.md")
+  local template = vim.fn.expand(VAULT .. "/" .. M.daily_template(ts))
   local body
   if vim.fn.filereadable(template) == 1 then
     body = vim.fn.readfile(template)
   else
-    body = { "# " .. os.date("%Y-%m-%d"), "" }
+    body = { "# " .. os.date("%Y-%m-%d", ts or os.time()), "" }
   end
   if vim.fn.writefile(body, path) ~= 0 then
     return false, "cannot write " .. path
@@ -320,7 +331,7 @@ function M.ensure_file(path)
   -- The fallback copy is the only creator that never goes through
   -- render_daily_note otherwise, so the heading and any `@due({date} ...)`
   -- are filled in here too. One rule, every creator.
-  M.render_daily_note(path)
+  M.render_daily_note(path, ts)
   return true
 end
 

@@ -28,7 +28,7 @@ Nvim is a client-server pair (`:h tui.txt`): `nvim` starts the UI client (owns t
 - Write through the buffer if file already open (else file write gets reverted on next `:w`); otherwise temp-file + rename.
 
 ### Daily note navigation and capture
-`<leader>nD`/`<Super>d`/`Leader d` → today's note; `<leader>nA`/`<Super>a`/`<Leader>D` → append task/log. Workflow: `docs/guide/daily-note.md`; self-check `daily-note_test.lua`.
+`<leader>nD` / `:DailyNoteFor [YYYY-MM-DD]` → open/create daily note for any typed date (prompts via `vim.ui.input` when no arg; Sat/Sun use weekend templates); `:DailyNote`/`<Super>d`/`Leader d`/`<leader>nt` → today's note; `<leader>nA`/`<Super>a`/`Leader D` → append task/log. Workflow: `docs/guide/daily-note.md`; self-check `daily-note_test.lua`.
 - Capture float: `<Tab>` toggles Task (`#### Tasks`, `- [ ]`) vs Log (`## Log`, `- **HH:MM**`).
 - "Go to note" = focus the window already showing it, not `:edit` (avoids same buffer in two windows diverging).
 - Tasks are checkboxes: `task-auto-complete.lua` moves `- [x]` to `## Completed` on save; `obsidian-task-filter.lua` greps `- [ ]`.
