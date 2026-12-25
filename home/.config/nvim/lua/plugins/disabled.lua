@@ -2,7 +2,5 @@
 
 return {
   { "karb94/neoscroll.nvim",     enabled = false, opts = {} },
-  { "saghen/blink.cmp",          enabled = false },
-  { "saghen/blink.compat",       enabled = false },
   { "NickvanDyke/opencode.nvim", enabled = false },
 }

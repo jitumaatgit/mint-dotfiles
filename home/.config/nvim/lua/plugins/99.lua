@@ -1,7 +1,7 @@
 return {
   "ThePrimeagen/99",
   dependencies = {
-    "hrsh7th/nvim-cmp",
+    "saghen/blink.compat",
   },
   config = function()
     local _99 = require("99")
@@ -57,9 +57,8 @@ return {
           -- exclude = { ".env", ".env.*", "node_modules", ".git", ... },
         },
 
-        --- What autocomplete do you use.  We currently only
-        --- support cmp right now
-        source = "cmp",
+        --- Completion backend (uses blink.compat under blink.cmp)
+        source = "blink",
       },
 
       --- WARNING: if you change cwd then this is likely broken

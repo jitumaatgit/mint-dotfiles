@@ -1,87 +1,72 @@
 return {
+  -- Bridge nvim-cmp sources (obsidian.nvim, 99) into blink.cmp via blink.compat's
+  -- lua/cmp/init.lua shim. Real nvim-cmp stays disabled via LazyVim coding.blink's
+  -- optional enabled=false fragment (never require'd).
   {
-    "hrsh7th/nvim-cmp",
-    enabled = true,
-    lazy = false,
-    priority = 100,
-    dependencies = {
-      "hrsh7th/cmp-nvim-lsp",
-      "hrsh7th/cmp-buffer",
-      "hrsh7th/cmp-path",
-      "saadparwaiz1/cmp_luasnip",
-      "L3MON4D3/LuaSnip",
-      "onsails/lspkind.nvim",
-    },
-    opts = function()
-      local cmp = require("cmp")
-      local lspkind = require("lspkind")
-
-      return {
-        completion = {
-          completeopt = "menu,menuone,noinsert",
-        },
-        snippet = {
-          expand = function(args)
-            require("luasnip").lsp_expand(args.body)
-          end,
-        },
-        mapping = cmp.mapping.preset.insert({
-          ["<C-L>"] = cmp.mapping.confirm({ select = true }),
-          ["<C-E>"] = cmp.mapping.abort(),
-          ["<C-Y>"] = cmp.mapping.complete(),
-          ["<C-J>"] = cmp.mapping(function(fallback)
-            if cmp.visible() then
-              cmp.select_next_item()
-            else
-              fallback()
-            end
-          end, { "i", "s" }),
-          ["<C-K>"] = cmp.mapping(function(fallback)
-            if cmp.visible() then
-              cmp.select_prev_item()
-            else
-              fallback()
-            end
-          end, { "i", "s" }),
-          ["<Tab>"] = cmp.mapping(function(fallback)
-            if cmp.visible() then
-              cmp.select_next_item()
-            else
-              fallback()
-            end
-          end, { "i", "s" }),
-          ["<S-Tab>"] = cmp.mapping(function(fallback)
-            if cmp.visible() then
-              cmp.select_prev_item()
-            else
-              fallback()
-            end
-          end, { "i", "s" }),
-        }),
-        sources = cmp.config.sources({
-          { name = "nvim_lsp" },
-          { name = "luasnip" },
-          { name = "path" },
-          { name = "obsidian" },
-          { name = "buffer" },
-        }),
-        formatting = {
-          format = lspkind.cmp_format({
-            mode = "symbol_text",
-            maxwidth = 50,
-            ellipsis_char = "...",
-          }),
-        },
-        preselect = cmp.PreselectMode.Item,
-      }
-    end,
+    "saghen/blink.compat",
+    version = "*",
+    lazy = true,
+    opts = {},
   },
 
-  -- Octo (imports extras.lang.git for issue/PR highlighting + cmp-git source).
-  -- Imported here, AFTER the nvim-cmp spec above, on purpose: the git extra's
-  -- nvim-cmp hook does `table.insert(opts.sources, ...)` and lazy.nvim runs
-  -- spec fragments oldest-first, so our `sources` must already exist when that
-  -- hook runs. Enabling octo via lazyvim.json instead makes it import before
-  -- this file and crashes startup at extras/lang/git.lua.
-  { import = "lazyvim.plugins.extras.util.octo" },
+  -- Native blink provider (module = "cmp_git.blink"). Explicit spec is required
+  -- because cmp-git used to come only from lang/git.lua as an nvim-cmp dependency.
+  -- config = function() end prevents lazy.nvim from calling cmp_git.setup(opts)
+  -- (cmp_git.blink normalizes its own config in Core.new(provider_opts)).
+  {
+    "petertriho/cmp-git",
+    lazy = true,
+    config = function() end,
+  },
+
+  {
+    "saghen/blink.cmp",
+    dependencies = { "saghen/blink.compat" },
+    opts = {
+      snippets = {
+        preset = "default", -- native vim.snippet (also enables friendly-snippets)
+      },
+      keymap = {
+        preset = "none",
+        ["<C-l>"] = { "select_and_accept" },
+        ["<C-e>"] = { "cancel" },
+        ["<C-y>"] = { "show" },
+        ["<C-j>"] = { "select_next", "fallback" },
+        ["<C-k>"] = { "select_prev", "fallback" },
+        ["<Tab>"] = { "snippet_forward", "select_next", "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "select_prev", "fallback" },
+      },
+      sources = {
+        -- global default stays LazyVim's { "lsp", "path", "snippets", "buffer" };
+        -- bridged sources are explicitly scoped per filetype below instead of
+        -- using sources.compat shorthand (which would make them global).
+        providers = {
+          -- Native vim.snippet cannot expand friendly-snippets' ${CURRENT_*} vars;
+          -- hide those blank date/time snippets and use date_time instead.
+          snippets = {
+            transform_items = function(_, items)
+              local broken = { date = true, dateDMY = true, dateMDY = true, time = true, timeHMS = true, datetime = true }
+              local kept = {}
+              for _, item in ipairs(items) do
+                if not broken[item.label] then table.insert(kept, item) end
+              end
+              return kept
+            end,
+          },
+          date_time = { name = "DateTime", module = "date_completion_source" },
+          obsidian = { name = "obsidian", module = "blink.compat.source" },
+          obsidian_new = { name = "obsidian_new", module = "blink.compat.source" },
+          obsidian_tags = { name = "obsidian_tags", module = "blink.compat.source" },
+          ["99"] = { name = "99", module = "blink.compat.source" },
+          git = { name = "Git", module = "cmp_git.blink" },
+        },
+        per_filetype = {
+          markdown = { inherit_defaults = true, "date_time", "obsidian", "obsidian_new", "obsidian_tags" },
+          ["99prompt"] = { "99" }, -- no defaults: only 99's agents/files source, matching cmp.setup.buffer
+          gitcommit = { inherit_defaults = true, "git" },
+          octo = { inherit_defaults = true, "git" },
+        },
+      },
+    },
+  },
 }

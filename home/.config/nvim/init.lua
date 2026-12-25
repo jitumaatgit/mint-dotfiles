@@ -5,7 +5,6 @@ require("_sqlite_path")
 -- bootstrap lazy.nvim, LazyVim and your plugins
 require("config.lazy")
 require("config.markdown-folding")
-require("snippets")
 
 -- Auto-move completed tasks to Completed section
 require("custom.task-auto-complete").setup()
