@@ -14,11 +14,16 @@
 #
 # Usage:  patches/nvim-plugin-patches/apply.sh [--check|--clean|--update] [names...]
 #   --check   report state only; exit 1 on any drift (UNPATCHED or UPSTREAM-FIXED)
+#             and on any *other* dirty lazy checkout, since lazy.nvim refuses to
+#             update those too (predicate: `git ls-files -d -m`, tracked files
+#             only; untracked files such as doc/tags do not block an update)
 #   --clean   discard the patches so lazy.nvim can update; this is the
 #             pre-`:Lazy update` step, run `apply.sh` again afterwards
-#   --update  the whole cycle in one shot: --clean, `:Lazy update`, re-apply,
-#             --check. This is the command to run instead of `:Lazy update`,
-#             which refuses to update a patched (dirty) plugin.
+#   --update  the whole cycle in one shot: check strays, --clean, `:Lazy update`,
+#             re-apply, --check. This is the command to run instead of
+#             `:Lazy update`, which refuses to update a patched (dirty) plugin.
+#             Stray dirty checkouts abort it *before* --clean, and a failed
+#             update re-applies the patches before exiting non-zero.
 #   names     limit to the given patch names (default: all)
 #
 # See README.md in this directory for what each patch fixes and why it is still
@@ -29,8 +34,37 @@ set -euo pipefail
 LAZY_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/nvim/lazy"
 PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-log()  { printf '%s\n' "$*"; }
-fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+log() { printf '%s\n' "$*"; }
+fail() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+# lazy.nvim's own update precondition: tracked deletions and modifications only
+# (untracked files such as generated doc/tags never block an update). Report any
+# checkout that is dirty outside our patch targets, and return 1 if there was one.
+check_strays() {
+  local entry name plugin target marker dirty dir found=0
+  local -A expected=()
+  for entry in "${PATCHES[@]}"; do
+    IFS='|' read -r name plugin target marker <<<"$entry"
+    expected["$plugin"]+=" $target "
+  done
+  for dir in "$LAZY_ROOT"/*/; do
+    dir=${dir%/}
+    plugin=${dir##*/}
+    [ -e "$dir/.git" ] || continue
+    while IFS= read -r dirty; do
+      [ -n "$dirty" ] || continue
+      case " ${expected[$plugin]-} " in
+      *" $dirty "*) continue ;;
+      esac
+      log "DIRTY     $plugin ($dirty): lazy.nvim will refuse to update it"
+      found=1
+    done < <(git -C "$dir" ls-files -d -m 2>/dev/null || true)
+  done
+  return "$found"
+}
 
 # name|plugin dir|target path inside the plugin|marker string (fixed-string grep)
 PATCHES=(
@@ -44,12 +78,15 @@ mode=apply
 names=()
 for arg in "$@"; do
   case "$arg" in
-    --check) mode=check ;;
-    --update) mode=update ;;
-    --clean) mode=clean ;;
-    -h|--help) sed -n '2,25p' "${BASH_SOURCE[0]}"; exit 0 ;;
-    -*) fail "unknown argument: $arg" ;;
-    *) names+=("$arg") ;;
+  --check) mode=check ;;
+  --update) mode=update ;;
+  --clean) mode=clean ;;
+  -h | --help)
+    sed -n '2,/^$/p' "${BASH_SOURCE[0]}"
+    exit 0
+    ;;
+  -*) fail "unknown argument: $arg" ;;
+  *) names+=("$arg") ;;
   esac
 done
 
@@ -57,9 +94,18 @@ done
 
 # One-shot: unblock lazy.nvim (dirty trees), update everything, re-apply.
 if [ "$mode" = update ]; then
+  # Fail before touching anything: --clean strips every patch, so a stray dirty
+  # checkout discovered afterwards used to abort the run with the fixes gone.
+  if ! check_strays; then
+    fail "dirty checkouts above; clean or patch them first (no plugin was modified)"
+  fi
   "$0" --clean
   log "--- :Lazy update"
-  timeout 900 nvim --headless "+Lazy! update" +qa || fail ":Lazy update exited non-zero"
+  if ! timeout 900 nvim --headless "+Lazy! update" +qa; then
+    log "--- :Lazy update failed; restoring the patches"
+    "$0" || true
+    fail ":Lazy update exited non-zero (patches restored; re-run this script)"
+  fi
   log "--- re-applying patches"
   "$0"
   log "--- verifying"
@@ -122,6 +168,10 @@ for entry in "${PATCHES[@]}"; do
   fi
 done
 
+# A green marker list does not prove `:Lazy update` will proceed; see check_strays.
+if [ "$mode" = check ] && ! check_strays; then
+  drift=1
+fi
 if [ "$mode" = check ] && [ "$drift" -ne 0 ]; then
   exit 1
 fi

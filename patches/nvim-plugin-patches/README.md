@@ -7,19 +7,31 @@ than as hand edits in `~/.local/share/nvim/lazy/<plugin>`.
 **Do not run `:Lazy update` directly.** Use:
 
 ```bash
-patches/nvim-plugin-patches/apply.sh --update   # clean -> :Lazy update -> re-apply -> verify
+patches/nvim-plugin-patches/apply.sh --update   # stray check -> clean -> :Lazy update -> re-apply -> verify
 patches/nvim-plugin-patches/apply.sh --check     # drift gate; exits 1 if a patch is missing or obsolete
 patches/nvim-plugin-patches/apply.sh             # apply missing patches
 patches/nvim-plugin-patches/apply.sh --clean     # drop patches (before a manual :Lazy update)
 ```
 
-`--check` distinguishes three states per patch:
+`--check` also scans every other lazy checkout with lazy.nvim's own predicate,
+`git ls-files -d -m`, and reports `DIRTY <plugin> (<path>)`: a green marker list
+alone does not prove `:Lazy update` will proceed, because lazy.nvim refuses any
+tree with tracked modifications or deletions. Untracked files do **not** block
+an update — in particular the generated `doc/tags` that `:helptags` leaves in
+half the checkouts is harmless and needs no cleanup.
+
+`--update` is ordered so a failure never leaves the trees unpatched: stray dirty
+checkouts abort it *before* `--clean` runs, and if `:Lazy update` itself exits
+non-zero the patches are re-applied before the script returns 1.
+
+`--check` distinguishes these states per patch:
 
 | state | meaning |
 | --- | --- |
 | `PATCHED` | marker present; upstream has not fixed it yet, nothing to do |
 | `UNPATCHED` | marker absent and the diff still applies; run `apply.sh` |
 | `UPSTREAM-FIXED?` | marker absent and the diff no longer applies; read upstream, then delete the entry |
+| `DIRTY` | an unrelated checkout has tracked changes; lazy.nvim will refuse to update it |
 
 ## Patches
 
