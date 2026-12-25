@@ -1,3 +1,27 @@
+local publish_diagnostics = vim.lsp.handlers["textDocument/publishDiagnostics"]
+
+local function marksman_publish_diagnostics(err, result, ctx, config)
+  if err == nil and result and result.diagnostics then
+    local vault = vim.fs.normalize(vim.fn.expand("~/notes")) .. "/"
+    result.diagnostics = vim.tbl_filter(function(diagnostic)
+      if diagnostic.source ~= "Marksman" or tostring(diagnostic.code) ~= "2" then
+        return true
+      end
+
+      local target = diagnostic.message:match("document '([^']+)'")
+      -- Only suppress absolute targets outside the vault. Relative/basename
+      -- links stay checked so genuine broken links in ~/notes still surface.
+      if not target or target:sub(1, 1) ~= "/" then
+        return true
+      end
+
+      return vim.startswith(vim.fs.normalize(target), vault)
+    end, result.diagnostics)
+  end
+
+  return publish_diagnostics(err, result, ctx, config)
+end
+
 return {
   "neovim/nvim-lspconfig",
   opts = {
@@ -13,6 +37,9 @@ return {
           local root = vim.fs.root(fname, { ".marksman.toml", ".git" })
           on_dir(root or vim.fn.getcwd())
         end,
+        handlers = {
+          ["textDocument/publishDiagnostics"] = marksman_publish_diagnostics,
+        },
         on_attach = function(client, bufnr)
           -- Disable completion provider to avoid space→dash conversion
           -- obsidian.nvim provides completion instead
@@ -30,10 +57,10 @@ return {
           -- { "gr", false }, -- disable references
           { "gd", function() Snacks.picker.lsp_definitions() end,      desc = "Goto Definition",       has = "definition" },
           { "gR", function() Snacks.picker.lsp_references() end,       desc = "References",            nowait = true },
-          { "gI", function() Snacks.picker.lsp_implementations() end,  desc = "Goto Implementation" },
-          { "gy", function() Snacks.picker.lsp_type_definitions() end, desc = "Goto T[y]pe Definition" },
+          { "gI", function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation",   has = "implementation" },
+          { "gy", function() Snacks.picker.lsp_type_definitions() end, desc = "Goto Type Definition", has = "typeDefinition" },
         }
-      },
+      }
     },
   },
 }
