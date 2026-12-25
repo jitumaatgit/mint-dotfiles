@@ -978,8 +978,10 @@ function M.ensure_server()
   local ok, addr = pcall(vim.fn.serverstart)
   if not ok or type(addr) ~= "string" or addr == "" then
     vim.schedule(function()
-      vim.notify("note capture: could not start RPC server; the system-wide hotkey will not reach this nvim",
-        vim.log.levels.WARN)
+      vim.notify(
+        "note capture: could not start RPC server; the system-wide hotkey will not reach this nvim",
+        vim.log.levels.WARN
+      )
     end)
     return nil
   end
