@@ -8,29 +8,45 @@ local function has_lsp(bufnr, method)
   end)
 end
 
--- Markdown headings, shaped like snacks' own `lsp_symbol` items so the list
--- renders and jumps exactly like the LSP picker.
-local function heading_items(bufnr)
-  local items = {}
+-- Open buffer markdown headings in fzf-lua (hidden line number before TAB).
+local function pick_markdown_headings(bufnr)
+  local lines = {}
   for row, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
     local hashes, title = line:match("^(#+)%s+(.+)$")
     if hashes then
-      items[#items + 1] = {
-        idx = #items + 1,
-        name = title,
-        text = title,
-        kind = "String",
-        pos = { row, #hashes + 2 },
-      }
+      lines[#lines + 1] = string.format("%d\t%s %s", row, hashes, title)
     end
   end
-  return items
+  if #lines == 0 then
+    vim.notify("No markdown headings in buffer", vim.log.levels.INFO)
+    return
+  end
+  require("fzf-lua").fzf_exec(lines, {
+    fzf_opts = {
+      ["--delimiter"] = "\t",
+      ["--with-nth"] = "2..",
+      ["--prompt"] = "Headings> ",
+    },
+    actions = {
+      ["default"] = function(selected)
+        if not selected or not selected[1] then return end
+        local lnum = tonumber(selected[1]:match("^(%d+)"))
+        if not lnum then return end
+        vim.api.nvim_win_set_cursor(0, { lnum, 0 })
+        vim.cmd("normal! zvzz")
+      end,
+    },
+  })
 end
 
 ---@param workspace boolean true for the workspace variant
 local function pick_symbols(workspace)
   local bufnr = vim.api.nvim_get_current_buf()
   local method = workspace and "workspace/symbol" or "textDocument/documentSymbol"
+  if not workspace and vim.bo[bufnr].filetype == "markdown" then
+    pick_markdown_headings(bufnr)
+    return
+  end
   if has_lsp(bufnr, method) then
     if workspace then
       Snacks.picker.lsp_workspace_symbols()
@@ -39,23 +55,14 @@ local function pick_symbols(workspace)
     end
     return
   end
-  if vim.bo[bufnr].filetype == "markdown" then
-    Snacks.picker.pick({
-      source = "headings",
-      title = "Headings",
-      items = heading_items(bufnr),
-      format = "lsp_symbol",
-    })
-  else
-    Snacks.picker.treesitter()
-  end
+  Snacks.picker.treesitter()
 end
 
 return {
   {
     "ibhagwan/fzf-lua",
     keys = {
-      -- Keep Snacks symbol pickers with markdown-headings fallback over fzf's LSP-only ones
+      -- Markdown <leader>ss uses fzf-lua headings; other symbols keep Snacks over fzf's LSP-only ones
       { "<leader>ss", function() pick_symbols(false) end, desc = "Goto Symbol" },
       { "<leader>sS", function() pick_symbols(true) end,  desc = "Goto Symbol (Workspace)" },
       -- Keep custom grep excluding words.txt
