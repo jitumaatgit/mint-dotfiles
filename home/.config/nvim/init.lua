@@ -12,7 +12,7 @@ require("custom.task-auto-complete").setup()
 
 -- Filter tasks by file-level tags (requires obsidian.nvim)
 require("custom.obsidian-task-filter").setup({
-  picker = "telescope", -- Uses telescope for better UI
+  picker = "fzf-lua", -- Uses fzf-lua for task pickers
   show_completed = false,
   preview_context = 3,
 })

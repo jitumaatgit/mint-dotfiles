@@ -1,58 +1,5 @@
--- Symbol picker plumbing, shared by <leader>ss / <leader>sS.
---
--- Snacks' symbol pickers are LSP-only, so a buffer without a server (markdown
--- before marksman attaches, a filetype no LSP handles, a file outside any
--- root) opens an empty picker. Aerial, which these replaced, fell back to
--- treesitter/markdown backends and still listed markdown headings.
-local function has_lsp(bufnr, method)
-  return vim.iter(vim.lsp.get_clients({ bufnr = bufnr })):any(function(client)
-    return client:supports_method(method)
-  end)
-end
-
--- Markdown headings, shaped like snacks' own `lsp_symbol` items so the list
--- renders and jumps exactly like the LSP picker.
-local function heading_items(bufnr)
-  local items = {}
-  for row, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
-    local hashes, title = line:match("^(#+)%s+(.+)$")
-    if hashes then
-      items[#items + 1] = {
-        idx = #items + 1,
-        name = title,
-        text = title,
-        kind = "String",
-        pos = { row, #hashes + 2 },
-      }
-    end
-  end
-  return items
-end
-
----@param workspace boolean true for the workspace variant
-local function pick_symbols(workspace)
-  local bufnr = vim.api.nvim_get_current_buf()
-  local method = workspace and "workspace/symbol" or "textDocument/documentSymbol"
-  if has_lsp(bufnr, method) then
-    if workspace then
-      Snacks.picker.lsp_workspace_symbols()
-    else
-      Snacks.picker.lsp_symbols()
-    end
-    return
-  end
-  if vim.bo[bufnr].filetype == "markdown" then
-    Snacks.picker.pick({
-      source = "headings",
-      title = "Headings",
-      items = heading_items(bufnr),
-      format = "lsp_symbol",
-    })
-  else
-    Snacks.picker.treesitter()
-  end
-end
-
+-- Non-fzf custom Snacks pickers (tT/tC/M-b/S-h/sX) and global Snacks settings.
+-- fzf-lua and custom overrides of fzf defaults live in fzf.lua / lazyvim.json editor.fzf.
 return {
   {
     "folke/snacks.nvim",
@@ -176,21 +123,6 @@ return {
       --   end,
       --   desc = "Keymaps",
       -- },
-      -- File picker
-      {
-        "<leader><space>",
-        function()
-          Snacks.picker.files({
-            finder = "files",
-            format = "file",
-            show_empty = true,
-            supports_live = true,
-            -- In case you want to override the layout for this keymap
-            -- layout = "vscode",
-          })
-        end,
-        desc = "Find Files",
-      },
       -- Navigate my buffers
       {
         "<S-h>",
@@ -220,66 +152,9 @@ return {
         end,
         desc = "[P]Snacks picker buffers",
       },
-      -- Keybindings from fzf-lua migration
-      { "<leader>,",  "<cmd>lua Snacks.picker.buffers({ sort_lastused = true })<cr>", desc = "Switch Buffer" },
-      { "<leader>:",  "<cmd>lua Snacks.picker.cmd_history()<cr>",                     desc = "Command History" },
-      { "<leader>fb", "<cmd>lua Snacks.picker.buffers({ sort_lastused = true })<cr>", desc = "Buffers" },
-      { "<leader>fB", "<cmd>lua Snacks.picker.buffers()<cr>",                         desc = "Buffers (all)" },
-      {
-        "<leader>fc",
-        '<cmd>lua Snacks.picker.files({ cwd = vim.fn.stdpath("config") })<cr>',
-        desc = "Find Config File",
-      },
-      { "<leader>ff", "<cmd>lua Snacks.picker.files()<cr>",                        desc = "Find Files (Root Dir)" },
-      { "<leader>fF", "<cmd>lua Snacks.picker.files({ cwd = vim.uv.cwd() })<cr>",  desc = "Find Files (cwd)" },
-      { "<leader>fg", "<cmd>lua Snacks.picker.git_files()<cr>",                    desc = "Find Files (git-files)" },
-      { "<leader>fr", "<cmd>lua Snacks.picker.recent()<cr>",                       desc = "Recent" },
-      { "<leader>fR", "<cmd>lua Snacks.picker.recent({ cwd = vim.uv.cwd() })<cr>", desc = "Recent (cwd)" },
-      { "<leader>gd", "<cmd>lua Snacks.picker.git_diff()<cr>",                     desc = "Git Diff (hunks)" },
-      { "<leader>gs", "<cmd>lua Snacks.picker.git_status()<cr>",                   desc = "Status" },
-      { "<leader>gS", "<cmd>lua Snacks.picker.git_stash()<cr>",                    desc = "Git Stash" },
-      { '<leader>s"', "<cmd>lua Snacks.picker.registers()<cr>",                    desc = "Registers" },
-      { "<leader>s/", "<cmd>lua Snacks.picker.search_history()<cr>",               desc = "Search History" },
-      { "<leader>sa", "<cmd>lua Snacks.picker.autocmds()<cr>",                     desc = "Auto Commands" },
-      { "<leader>sb", "<cmd>lua Snacks.picker.lines()<cr>",                        desc = "Buffer Lines" },
-      { "<leader>sc", "<cmd>lua Snacks.picker.cmd_history()<cr>",                  desc = "Command History" },
-      { "<leader>sC", "<cmd>lua Snacks.picker.commands()<cr>",                     desc = "Commands" },
-      { "<leader>sd", "<cmd>lua Snacks.picker.diagnostics()<cr>",                  desc = "Diagnostics" },
-      { "<leader>sD", "<cmd>lua Snacks.picker.diagnostics({ bufnr = 0 })<cr>",     desc = "Buffer Diagnostics" },
-      { "<leader>sG", "<cmd>lua Snacks.picker.grep({ cwd = vim.uv.cwd() })<cr>",   desc = "Grep (cwd)" },
-      {
-        "<leader>sX",
-        function()
-          Snacks.picker.grep({ exclude = { "docs/90-archives/**", "90-archive/**" } })
-        end,
-        desc = "Grep (exclude archives)",
-      },
-      { "<leader>sh", "<cmd>lua Snacks.picker.help()<cr>",                             desc = "Help Pages" },
-      { "<leader>sH", "<cmd>lua Snacks.picker.highlights()<cr>",                       desc = "Search Highlight Groups" },
-      { "<leader>sj", "<cmd>lua Snacks.picker.jumps()<cr>",                            desc = "Jumplist" },
-      { "<leader>sk", "<cmd>lua Snacks.picker.keymaps()<cr>",                          desc = "Key Maps" },
-      { "<leader>sl", "<cmd>lua Snacks.picker.loclist()<cr>",                          desc = "Location List" },
-      { "<leader>sM", "<cmd>lua Snacks.picker.man()<cr>",                              desc = "Man Pages" },
-      { "<leader>sm", "<cmd>lua Snacks.picker.marks()<cr>",                            desc = "Jump to Mark" },
-      { "<leader>sR", "<cmd>lua Snacks.picker.resume()<cr>",                           desc = "Resume" },
-      { "<leader>sq", "<cmd>lua Snacks.picker.qflist()<cr>",                           desc = "Quickfix List" },
-      { "<leader>sw", "<cmd>lua Snacks.picker.grep_cword()<cr>",                       desc = "Word (Root Dir)" },
-      { "<leader>sW", "<cmd>lua Snacks.picker.grep_cword({ cwd = vim.uv.cwd() })<cr>", desc = "Word (cwd)" },
-      { "<leader>sw", "<cmd>lua Snacks.picker.grep_visual()<cr>",                      mode = "x",                      desc = "Selection (Root Dir)" },
-      {
-        "<leader>sW",
-        "<cmd>lua Snacks.picker.grep_visual({ cwd = vim.uv.cwd() })<cr>",
-        mode = "x",
-        desc = "Selection (cwd)",
-      },
-      { "<leader>uC", "<cmd>lua Snacks.picker.colorschemes()<cr>", desc = "Colorscheme with Preview" },
-      -- snacks' `filter` option is a per-filetype symbol-kind allow-list (a
-      -- table), not a predicate: see `snacks.picker.lsp.symbols.Config`. The
-      -- lsp_symbols source config already ships kind lists that exclude
-      -- Comment/String, so pass nothing and let the source defaults apply.
-      -- The LSP/treesitter/headings fallback lives in `pick_symbols` above.
-      { "<leader>ss", function() pick_symbols(false) end,          desc = "Goto Symbol" },
-      { "<leader>sS", function() pick_symbols(true) end,           desc = "Goto Symbol (Workspace)" },
+      -- Default <leader>f*/<leader>s* chords intentionally omitted here so fzf-lua handles them.
+      { "<leader>sX", function() Snacks.picker.grep({ exclude = { "docs/90-archives/**", "90-archive/**" } }) end, desc = "Grep (exclude archives)" },
+      -- <leader>ss/<leader>sS (with markdown-headings fallback) are on fzf.lua's spec so they win over fzf defaults.
     },
     opts = {
       picker = {

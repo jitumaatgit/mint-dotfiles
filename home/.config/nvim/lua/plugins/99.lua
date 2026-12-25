@@ -94,11 +94,11 @@ return {
     end)
 
     vim.keymap.set("n", "<leader>9m", function()
-      require("99.extensions.telescope").select_model()
+      require("99.extensions.fzf_lua").select_model()
     end)
 
     vim.keymap.set("n", "<leader>9p", function()
-      require("99.extensions.telescope").select_provider()
+      require("99.extensions.fzf_lua").select_provider()
     end)
   end,
 }

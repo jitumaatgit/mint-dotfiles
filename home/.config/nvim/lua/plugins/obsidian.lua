@@ -73,7 +73,7 @@ return {
       vim.fn.jobstart({ "xdg-open", url })
     end,
     picker = {
-      name = "telescope.nvim",
+      name = "fzf-lua",
       note_mappings = {
         new = "<C-x>",
         insert_link = "<C-l>",
