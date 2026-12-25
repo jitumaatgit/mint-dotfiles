@@ -6,9 +6,6 @@ require("_sqlite_path")
 require("config.lazy")
 require("config.markdown-folding")
 
--- Auto-move completed tasks to Completed section
-require("custom.task-auto-complete").setup()
-
 -- Filter tasks by file-level tags (requires obsidian.nvim)
 require("custom.obsidian-task-filter").setup({
   picker = "fzf-lua", -- Uses fzf-lua for task pickers
