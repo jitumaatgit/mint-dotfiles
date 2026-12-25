@@ -52,11 +52,14 @@ thousands of static assets and makes `hsnap` unusably slow. Anything written
 there is therefore unversioned and is destroyed the next time the theme is
 re-extracted from upstream.
 
-Hence:
-
 - `patches/cinnamon6-override.css` — the versioned copy of every ported rule.
 - `patches/apply-cinnamon6-override.sh` — reconciles the two. Idempotent, with
   `--check`, `--revert` and `--status`.
+
+The applier also manages other themes' stylesheets: `THEME_DIR` and `PAYLOAD`
+select which file pair it reconciles (defaults: Chicago95). Today that is only
+the dark theme's notification font, `patches/adapta-notification.css`; see
+*Dark mode* below.
 
 ```sh
 patches/apply-cinnamon6-override.sh          # apply
@@ -73,12 +76,43 @@ whole reason it exists.
 
 ## Reloading without logging out
 
+Cinnamon re-reads the stylesheet whenever `org.cinnamon.theme name` changes:
+select the other theme, then select yours again.
+
 ```sh
-gsettings set org.cinnamon.theme name 'Adapta-Nokto'
-gsettings set org.cinnamon.theme name 'Chicago95'
+gsettings set org.cinnamon.theme name 'Chicago95'      # the theme not in use
+gsettings set org.cinnamon.theme name 'Adapta-Nokto'   # then back to yours
 ```
 
-This re-reads the stylesheet from disk. Verified.
+Verified.
+
+## Dark mode (Adapta-Nokto)
+
+The other theme in use. Three settings move together:
+
+```sh
+gsettings set org.cinnamon.desktop.interface gtk-theme 'Adapta-Nokto'
+gsettings set org.cinnamon.theme name 'Adapta-Nokto'
+gsettings set org.cinnamon.desktop.interface icon-theme 'Mint-Y'
+```
+
+Going back is the same trio with `Chicago95` (icon set `Chicago95`).
+
+Cinnamon has no setting for notification text size: it is whatever
+`#notification` says in the **active** theme's stylesheet. The 11pt legibility
+bump therefore needs a payload per theme. `patches/adapta-notification.css` is
+the second one, applied by the same applier and sentinel:
+
+```sh
+THEME_DIR=$HOME/.themes/Adapta-Nokto PAYLOAD=patches/adapta-notification.css \
+    patches/apply-cinnamon6-override.sh
+
+# --check and --revert take the same two variables
+```
+
+Adapta-Nokto is a theme-downloader checkout, so a re-download wipes it exactly
+like a Chicago95 re-extract. Verified 2026-12-08: toast box 515px wide after
+apply; at Adapta's stock 10pt the same `width: 34em` box is ~479px.
 
 ## Checking it
 

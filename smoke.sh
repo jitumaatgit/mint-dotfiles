@@ -268,6 +268,22 @@ else
   echo "⏭  Chicago95 not installed; skipping Cinnamon override checks"
 fi
 
+# The Adapta-Nokto payload is the same class of managed artifact, with the same
+# failure mode: the theme is a downloader checkout, so a re-download rewrites
+# its stylesheet. Read-only --check, and it skips itself when the dark theme is
+# not installed, exactly like the Chicago95 block above.
+if [ -f "$HOME/.themes/Adapta-Nokto/cinnamon/cinnamon.css" ]; then
+  echo "🧪 Running Adapta-Nokto notification override sync check"
+  if ! THEME_DIR="$HOME/.themes/Adapta-Nokto" \
+       PAYLOAD="$REPO_ROOT/patches/adapta-notification.css" \
+       "$REPO_ROOT/patches/apply-cinnamon6-override.sh" --check; then
+    echo "🚫 Adapta notification override out of sync; re-run the applier with THEME_DIR/PAYLOAD as in docs/guide/chicago95-cinnamon-port.md"
+    exit 1
+  fi
+else
+  echo "⏭  Adapta-Nokto not installed; skipping dark-theme override check"
+fi
+
 # The OMP bash service-call normalizer is owned by home-git (mint-dotfiles tracks
 # only .omp/agent/config.yml and models.yml under home/.omp/agent), so it is read
 # from $HOME and skipped when it is not deployed yet — the same conditional shape

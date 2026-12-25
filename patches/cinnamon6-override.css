@@ -1473,8 +1473,12 @@ StScrollBar StButton#vhandle:hover {
 .panelRight:dnd {
   background-color: #c0c0c0; }
 
-.notification {
-  font-size: 8.5pt;
+/* The theme sizes the toast in its `#notification` id rule, which outranks
+ * this class spelling: without the id here the 11pt never applies. 11pt is a
+ * legibility bump from the theme's 8.5pt. */
+.notification,
+#notification {
+  font-size: 11pt;
   color: black; }
 
 .window-list-item-box {

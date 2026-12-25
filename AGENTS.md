@@ -81,7 +81,7 @@ Cinnamon custom keybindings are the convention: `<Super>q`→tern-quick, `<Super
 
 ### Cinnamon themes (dark fallback)
 Cinnamon layers selected theme over its own dark stylesheet (`Main.loadTheme()` builds `St.Theme({fallback_stylesheet: /usr/share/cinnamon/theme/cinnamon.css})` then loads theme's `cinnamon.css`). GTK2-era theme → partly correct, partly dark; not dark mode (check `color-scheme` once). No user stylesheet override → fixes appended inside theme dir (home-git ignores) via `patches/cinnamon6-override.css` + idempotent applier; `docs/guide/chicago95-cinnamon-port.md`.
-- Re-run applier after re-extracting a theme.
+- Re-run applier after re-extracting a theme. Two payloads: `cinnamon6-override.css` (Chicago95) and `adapta-notification.css` (dark theme, via `THEME_DIR`/`PAYLOAD`).
 - Reload without logout: `gsettings set org.cinnamon.theme name 'Adapta-Nokto'` then back.
 - Never verify stylesheet change via `background-color` (St draws `border-image` over it). Use a layout property.
 - Absent effect = evidence about which element paints, not failure. Confirm with second probe (panel: `background-color` did nothing on `.panel-top`/`#panel`, `font-size` on `#panel` worked → surface was `#panelLeft`/`#panelCenter`/`#panelRight`).
