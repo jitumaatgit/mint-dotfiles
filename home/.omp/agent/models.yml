@@ -25,3 +25,11 @@ providers:
       - id: jev-1.13-free
         api: typesafe
         kind: judge
+  opencode-go:
+    baseUrl: https://opencode.ai/inference/go/v1
+    apiKey: OPENCODE_ZEN_API_KEY
+    models:
+      - id: jev-1.14
+        api: typesafe
+        kind: judge
+        baseUrl: https://opencode.ai/inference/go/systemone

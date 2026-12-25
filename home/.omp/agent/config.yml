@@ -100,10 +100,20 @@ tui:
   hyperlinks: always
 display:
   shimmer: classic
-  showTokenUsage: true
   cacheMissMarker: true
-  showTurnTime: true
   subagentLivePreview: true
+  usage:
+    items:
+      - turn.time
+      - turn.tokens
+      - turn.cost
+      - request.stamp
+      - request.input
+      - request.output
+      - request.cache
+      - request.ttft
+      - request.rate
+      - request.delta
 personality: none
 advisor:
   enabled: true
@@ -253,10 +263,8 @@ providers:
   openrouterVariant: default
   openai-codex:
     codeMode: "on"
-provider:
-  appendOnlyContext: auto
 secrets:
-  enabled: true
+  enabled: on
 ask:
   timeout: 0
 update:
@@ -312,7 +320,7 @@ isolation:
   backend: auto
 astEdit:
   enabled: true
-hideThinkingBlock: false
+hideThinkingBlock: true
 hindsight:
   recallBudget: high
 modelPresets:
