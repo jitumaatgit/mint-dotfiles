@@ -26,14 +26,14 @@ local M = {}
 
 local MAX_SEGMENTS = 8
 local MAX_CHARS = 40
--- A note's statusline is the lean one (mode + file name + tape + cursor
--- position). Measured at 53 columns: 22 of them are chrome (mode, separators,
--- cursor position and padding), so the tape gets what the file name leaves.
+-- A note's statusline is the lean one (mode + file name + tape + clock).
+-- Measured at 53 columns: 24 of them are chrome (mode, separators, the clock
+-- with its icon, and padding), so the tape gets what the file name leaves.
 -- Reserving it matters twice: without the cap nvim clips the *start* of the
 -- right-aligned half and cuts a token in half, and a tape that overruns by even
 -- two columns pushes the file name into the truncation point instead.
 local NOTE_FT = { markdown = true, text = true }
-local NOTE_CHROME = 22 -- mode + separators + cursor position + padding
+local NOTE_CHROME = 24 -- mode + separators + clock+icon + padding
 local MIN_CHARS = 12
 local INSERT_MARK = " ⟨ins⟩"
 local COALESCE = "×"

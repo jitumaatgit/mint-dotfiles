@@ -10,6 +10,22 @@ return {
   opts = function(_, opts)
     require("custom.pending_keys")
     opts.sections = opts.sections or {}
+    -- The clock replaces the cursor position (line:col), so it sits where that
+    -- was: lualine_y for code buffers, lualine_z in the notes extension below.
+    -- LazyVim's own clock in lualine_z would then show the same time twice.
+    -- U+F43A (clock), written as escapes so the glyph survives editors that
+    -- drop private-use characters; same icon LazyVim used in lualine_z.
+    local function clock()
+      return { function() return "\239\144\186 " .. os.date("%R") end, padding = { left = 1, right = 1 } }
+    end
+    local y = opts.sections.lualine_y or {}
+    for i, component in ipairs(y) do
+      if (type(component) == "table" and component[1] or component) == "location" then
+        y[i] = clock()
+      end
+    end
+    opts.sections.lualine_y = y
+    opts.sections.lualine_z = {}
     local x = opts.sections.lualine_x or {}
     -- Leftmost of lualine_x, right where the mode/ruler information sits.
     table.insert(x, 1, { "%{v:lua.CarlyPendingKeys()}", padding = { left = 1, right = 1 } })
@@ -36,7 +52,7 @@ return {
         },
         lualine_x = { { "%{v:lua.CarlyPendingKeys()}", padding = { left = 1, right = 1 } } },
         lualine_y = {},
-        lualine_z = { { "location", padding = { left = 1, right = 1 } } },
+        lualine_z = { clock() },
       },
     })
   end,

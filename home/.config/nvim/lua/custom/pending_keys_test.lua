@@ -133,7 +133,7 @@ vim.o.columns = 53
 vim.cmd("file " .. vim.fn.fnameescape(tmp .. "/2026-12-08.md"))
 vim.bo.filetype = "markdown"
 M.push("0123456789012345678901234567890123456789") -- 40 chars, the ceiling
-check("a narrow note trims the tape to the lean line", vim.fn.strdisplaywidth(tape()), 18)
+check("a narrow note trims the tape to the lean line", vim.fn.strdisplaywidth(tape()), 16)
 check("the trim is the tape's own ellipsis", vim.fn.strcharpart(tape(), 0, 1), "…")
 check("the trim keeps the newest keys", tape():sub(-3), "789")
 
