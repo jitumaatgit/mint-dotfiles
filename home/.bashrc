@@ -127,3 +127,19 @@ export BROWSER="zen-browser"
 # Default editor for CLI tools
 export EDITOR="nvim"
 export VISUAL="neovide"
+
+# yt-dlp: best audio only, into ~/Music (see .zshrc for the notes).
+ytdl-audio() {
+  local potdir="$HOME/.local/share/bgutil-ytdlp-pot-provider/server"
+  if ! curl -sf -m 2 http://127.0.0.1:4416/ping >/dev/null 2>&1; then
+    ( cd "$potdir" && nohup node build/main.js >/tmp/pot-server.log 2>&1 & ) >/dev/null 2>&1
+    local i
+    for i in $(seq 1 20); do
+      curl -sf -m 2 http://127.0.0.1:4416/ping >/dev/null 2>&1 && break
+      sleep 0.5
+    done
+  fi
+  yt-dlp -f bestaudio/best -x --embed-metadata --embed-thumbnail \
+    --extractor-args "youtube:player_client=visionos,web_music,tv_simply" \
+    -P "$HOME/Music" -o "%(title)s [%(id)s].%(ext)s" "$@"
+}

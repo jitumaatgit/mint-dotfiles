@@ -600,10 +600,10 @@ capture() {
   trap - EXIT INT TERM
 }
 
-# Tern debug verbosity
-export STENCIL_LOG=debug
-export GDK_SYNCHRONIZE=1
-export STENCIL_LOG_DIR="$HOME/.local/state/tern/logs"
+# Tern debug verbosity (disabled 2026-11-06; re-enable by uncommenting)
+# export STENCIL_LOG=debug
+# export GDK_SYNCHRONIZE=1
+# export STENCIL_LOG_DIR="$HOME/.local/state/tern/logs"
 
 # Default editor for CLI tools
 export EDITOR="nvim"
@@ -613,4 +613,23 @@ export VISUAL="neovide"
 # defaults file; explicit --columns/--wrap later on the command line still win)
 pandoc() {
   command pandoc --wrap=auto --columns=120 "$@"
+}
+
+# yt-dlp: best audio only, into ~/Music. Works around YouTube's SABR-only
+# format hiding with a short client list that still yields audio formats
+# (player_client=all works but warns once per dead client); starts the bgutil
+# PO token server on demand (port 4416).
+ytdl-audio() {
+  local potdir="$HOME/.local/share/bgutil-ytdlp-pot-provider/server"
+  if ! curl -sf -m 2 http://127.0.0.1:4416/ping >/dev/null 2>&1; then
+    ( cd "$potdir" && nohup node build/main.js >/tmp/pot-server.log 2>&1 & ) >/dev/null 2>&1
+    local i
+    for i in {1..20}; do
+      curl -sf -m 2 http://127.0.0.1:4416/ping >/dev/null 2>&1 && break
+      sleep 0.5
+    done
+  fi
+  yt-dlp -f bestaudio/best -x --embed-metadata --embed-thumbnail \
+    --extractor-args "youtube:player_client=visionos,web_music,tv_simply" \
+    -P "$HOME/Music" -o "%(title)s [%(id)s].%(ext)s" "$@"
 }
