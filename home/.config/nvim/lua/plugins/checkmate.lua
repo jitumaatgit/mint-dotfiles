@@ -6,7 +6,20 @@ return {
     files = { "*.md" },
 
     -- Checkmate owns styling (Unicode markers: ☐, ✔, ⊝, etc.)
-    style = {},
+    --
+    -- fg = "NONE" on the *Content groups: checkmate paints one content extmark
+    -- per todo line at priority 202 (checkmate PRIORITY.LIST_MARKER=201,
+    -- CONTENT=202, TODO_MARKER=203) while Treesitter highlights sit at 100.
+    -- Extmark highlights combine per attribute, the higher priority winning
+    -- only where it defines a value. Keeping only bg/attrs here means
+    -- @markup.italic / @markup.strong keep their foreground (catppuccin red)
+    -- inside a task, while background and task attributes still win.
+    style = {
+      CheckmateUncheckedMainContent = { fg = "NONE" },
+      CheckmateUncheckedAdditionalContent = { fg = "NONE" },
+      CheckmateCheckedMainContent = { fg = "NONE" },
+      CheckmateCheckedAdditionalContent = { fg = "NONE" },
+    },
 
     -- Custom todo states - keeping defaults but can extend later
     todo_states = {
@@ -140,8 +153,10 @@ return {
       heading = { title = "Archived", level = 2 },
     },
 
-    -- Linting - DISABLED: causes infinite loop with render-markdown on typing "- [ ]"
-    lint = {
+    -- Linting - DISABLED: causes infinite loop with render-markdown on typing "- [ ]".
+    -- Key is `linter`, not `lint`: `lint` is silently ignored, which left the
+    -- "List marker indented too little for nesting" (INDENT_SHALLOW) warnings on.
+    linter = {
       enabled = false,
     },
   },
@@ -188,9 +203,18 @@ return {
       pattern = "markdown",
       callback = function(args)
         vim.schedule(function()
-          if not vim.api.nvim_buf_is_valid(args.buf) then return end
-          vim.api.nvim_clear_autocmds({ group = "checkmate_buffer", buffer = args.buf, event = "TextChanged" })
-          vim.api.nvim_clear_autocmds({ group = "checkmate_buffer", buffer = args.buf, event = "TextChangedI" })
+          if not vim.api.nvim_buf_is_valid(args.buf) then
+            return
+          end
+          -- Group is checkmate_global (checkmate creates no "checkmate_buffer" group),
+          -- so the old name raised "Invalid 'group'" and cleared nothing.
+          for _, ev in ipairs({ "TextChanged", "TextChangedI" }) do
+            pcall(vim.api.nvim_clear_autocmds, {
+              group = "checkmate_global",
+              buffer = args.buf,
+              event = ev,
+            })
+          end
         end)
       end,
       desc = "checkmate: disable per-keystroke processing (freeze fix)",
@@ -285,5 +309,101 @@ return {
     map("n", "<leader>tf", function()
       require("snacks").picker.checkmate()
     end, { desc = "Find todos (snacks picker)" })
+
+    -- Whole-note strikethrough fix: checkmate can leave Checkmate*MainContent
+    -- extmarks spanning the whole buffer (seen twice on a daily note, both times
+    -- right after nvim start). Its clearing is scoped to each todo's own rows,
+    -- so a mark starting outside any todo is never removed and the note stays
+    -- struck. A healthy pass keeps two invariants:
+    --   1. a content mark covers one row (checkmate paints one extmark per row);
+    --   2. a MainContent mark starts on a todo line.
+    -- Anything else came from a bad/stale parse: drop it, and when something was
+    -- dropped, repaint the buffer from a fresh parse.
+    local function is_todo_line(line)
+      return line:match("^%s*[-*+]%s+[☐✔❌⊝]") ~= nil
+          or line:match("^%s*%d+[%.%)]%s+[☐✔❌⊝]") ~= nil
+          or line:match("^%s*[-*+]%s+%[[ xX%-]%]") ~= nil
+          or line:match("^%s*%d+[%.%)]%s+%[[ xX%-]%]") ~= nil
+    end
+
+    local function fix_stale_content_ranges(buf)
+      if not vim.api.nvim_buf_is_valid(buf) then
+        return 0
+      end
+      local ok, cm_cfg = pcall(require, "checkmate.config")
+      if not ok or not cm_cfg.ns_hl then
+        return 0
+      end
+      local removed = 0
+      for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buf, cm_cfg.ns_hl, 0, -1, { details = true })) do
+        local d = mark[4] or {}
+        local group = type(d.hl_group) == "string" and d.hl_group or ""
+        -- Only content marks are painted one per row; checkmate legitimately
+        -- paints multi-row CheckmateNormal marks over setext headings.
+        local bad = group:find("Content", 1, true) ~= nil and d.end_row ~= nil and d.end_row ~= mark[2]
+        if not bad and group:find("MainContent", 1, true) then
+          local line = vim.api.nvim_buf_get_lines(buf, mark[2], mark[2] + 1, false)[1] or ""
+          bad = not is_todo_line(line)
+        end
+        if bad then
+          if pcall(vim.api.nvim_buf_del_extmark, buf, cm_cfg.ns_hl, mark[1]) then
+            removed = removed + 1
+          end
+        end
+      end
+      return removed
+    end
+
+    -- Repaint from a fresh parse: the cached todo map may hold the bad ranges.
+    local function repaint(buf)
+      pcall(function()
+        local parser = require("checkmate.parser")
+        if parser.buf_todo_cache then
+          parser.buf_todo_cache[buf] = nil
+        end
+        require("checkmate.highlights").apply_highlighting(buf, { strategy = "immediate" })
+      end)
+    end
+
+    local function repair(buf)
+      local removed = fix_stale_content_ranges(buf)
+      if removed > 0 then
+        repaint(buf)
+        fix_stale_content_ranges(buf)
+      end
+      return removed
+    end
+
+    vim.api.nvim_create_user_command("CheckmateFixStaleRanges", function()
+      vim.notify(("checkmate: repaired %d stale content mark(s)"):format(repair(0)))
+    end, { desc = "Repair checkmate content marks that span the buffer or miss todo rows" })
+
+    -- Startup painting can happen in deferred/progressive passes after the
+    -- buffer's first highlight pass, so re-check a few times after load rather
+    -- than only on the next Enter/CursorHold.
+    vim.api.nvim_create_autocmd({ "FileType", "BufReadPost", "BufEnter" }, {
+      pattern = "markdown",
+      callback = function(args)
+        local buf = args.buf
+        for _, delay in ipairs({ 120, 600, 1500, 3000 }) do
+          vim.defer_fn(function()
+            if vim.api.nvim_buf_is_valid(buf) then
+              repair(buf)
+            end
+          end, delay)
+        end
+      end,
+      desc = "checkmate: repair stale content ranges after load",
+    })
+
+    vim.api.nvim_create_autocmd({ "InsertLeave", "CursorHold" }, {
+      pattern = "markdown",
+      callback = function(args)
+        vim.schedule(function()
+          repair(args.buf)
+        end)
+      end,
+      desc = "checkmate: repair stale content ranges after edits",
+    })
   end,
 }
