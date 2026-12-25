@@ -4,6 +4,15 @@
 -- shorthand for mapping keys
 local map = vim.keymap.set
 
+-- Move the current line/selection with Alt+Shift+j/k. Plain Alt+j/k is bound
+-- by Tern to scrollback scrolling, so the shifted chord is what reaches Neovim.
+map("n", "<A-J>", "<cmd>execute 'move .+' . v:count1<cr>==", { desc = "Move Down" })
+map("n", "<A-K>", "<cmd>execute 'move .-' . (v:count1 + 1)<cr>==", { desc = "Move Up" })
+map("i", "<A-J>", "<esc><cmd>m .+1<cr>==gi", { desc = "Move Down" })
+map("i", "<A-K>", "<esc><cmd>m .-2<cr>==gi", { desc = "Move Up" })
+map("v", "<A-J>", ":<C-u>execute \"'<,'>move '>+\" . v:count1<cr>gv=gv", { desc = "Move Down" })
+map("v", "<A-K>", ":<C-u>execute \"'<,'>move '<-\" . (v:count1 + 1)<cr>gv=gv", { desc = "Move Up" })
+
 -- gj/gk for wrapped lines; add to jumplist when jumping >= 3 lines
 vim.keymap.set(
   { "n", "x" },
@@ -19,7 +28,12 @@ vim.keymap.set(
   { noremap = true, expr = true, silent = true }
 )
 
-vim.keymap.set("i", "kj", "<Esc>")
+-- `kj` is consumed inside insert mode, so the statusline tape cannot see it;
+-- report it before leaving insert.
+vim.keymap.set("i", "kj", function()
+  require("custom.pending_keys").push("kj")
+  return vim.api.nvim_replace_termcodes("<Esc>", true, false, true)
+end, { expr = true, desc = "Exit insert mode" })
 vim.keymap.set("t", "<C-n>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
 vim.keymap.set("t", "<Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
 vim.keymap.set("n", "gj", [[/^#\+ .*<CR>]], { desc = "Next markdown heading" })
