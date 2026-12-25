@@ -110,14 +110,15 @@ local function get_daily_note_path(d)
 	return string.format("%s/%s/%s/%s.md", daily_notes_path(), year, month, format_date(d))
 end
 
+-- Forward declaration: extract_section is defined before extract_subsection
+-- below, but both are called only at generation time, after the module loads.
+local extract_subsection
+
+-- Body of `## <name>`, up to the next H2. Line-anchored so an empty section
+-- yields "" instead of swallowing the next heading and its body.
 local function extract_section(content, section_name)
-	local pattern = "## " .. section_name .. "\n(.-)\n## "
-	local match = content:match(pattern)
-	if not match then
-		pattern = "## " .. section_name .. "\n(.*)$"
-		match = content:match(pattern)
-	end
-	return match and match:gsub("^%s+", ""):gsub("%s+$", "") or nil
+  local section = extract_subsection(content, section_name, 2)
+  return section and section:gsub("^%s+", ""):gsub("%s+$", "") or nil
 end
 
 -- Daily notes spell this line `*Hours of Sleep:* 7` (current template) or
@@ -385,13 +386,15 @@ local function split_goal_buckets(section)
   return buckets
 end
 
--- `group_by_goal` collects bullets across the week under `### <goal>` headings.
+-- `group_by_goal` collects bullets across the week under their
+-- `### Goal: <name>` headings (ungrouped entries under `### (ungrouped)`).
 -- It only applies when at least one daily note uses the `### Goal:` convention;
 -- otherwise the original per-day rendering is preserved.
 local function add_section_digest(lines, cache, week_dates, section_name, group_by_goal)
   if group_by_goal then
     local order = {}
     local groups = {}
+    local headings = {}
     local any_goal = false
     for _, d in ipairs(week_dates) do
       local content = cache[d.date_str]
@@ -405,6 +408,8 @@ local function add_section_digest(lines, cache, week_dates, section_name, group_
               local key = bucket.goal or "(ungrouped)"
               if not groups[key] then
                 groups[key] = {}
+                headings[key] = bucket.goal and string.format("### Goal: %s", bucket.goal)
+                  or "### (ungrouped)"
                 table.insert(order, key)
               end
               table.insert(groups[key], body)
@@ -415,7 +420,7 @@ local function add_section_digest(lines, cache, week_dates, section_name, group_
     end
     if any_goal then
       for _, key in ipairs(order) do
-        table.insert(lines, string.format("### %s", key))
+        table.insert(lines, headings[key])
         for _, body in ipairs(groups[key]) do
           table.insert(lines, body)
         end
@@ -440,7 +445,7 @@ end
 
 -- Body of heading `name` at `level`, up to the next heading of the same or
 -- higher level (<= `level` hashes).
-local function extract_subsection(content, name, level)
+function extract_subsection(content, name, level)
   local target = string.rep("#", level) .. " " .. name
   local lines = {}
   for line in (content .. "\n"):gmatch("([^\n]*)\n") do

@@ -178,6 +178,76 @@ check("no Startup heading is generated", generated:match("\n## Startup\n"), nil)
 check("the review task is the first task", first_checkbox(section(generated, "Workflow")), REVIEW)
 check("the review task appears once", count_line(generated, REVIEW), 1)
 
+print("-- empty daily-note sections")
+-- An empty `## Tangent Parking Lot` or `## Summary` must not swallow the next
+-- heading and its body into the weekly digest.
+local function daily(year, month, day, body)
+  write(("%s/docs/30-dailynotes/%04d/%02d/%04d-%02d-%02d.md"):format(vault, year, month, year, month, day), body)
+end
+daily(2026, 11, 2, table.concat({
+  "# 2026-11-02 Monday",
+  "## Summary",
+  "## Journal",
+  "- private journal text",
+  "## Tangent Parking Lot",
+  "## Operations",
+  "### Daily",
+  "- [ ] keep the leak out",
+  "## Notepad",
+}, "\n"))
+daily(2026, 11, 3, table.concat({
+  "# 2026-11-03 Tuesday",
+  "## Summary",
+  "- a real summary line",
+  "## Journal",
+  "- another diary line",
+  "## Tangent Parking Lot",
+  "- a real tangent",
+  "## Operations",
+  "### Daily",
+  "## Notepad",
+}, "\n"))
+M.create_weekly_note({ year = 2026, week = 45 })
+local w45 = read(note_path(2026, 45))
+local tangents = section(w45, "Tangent Parking Lot")
+local digest = section(w45, "Summary Digest")
+check("an empty tangent section stays empty", tangents:find("Operations", 1, true), nil)
+check("the other day's tangent survives", tangents:find("a real tangent", 1, true) ~= nil, true)
+check("an empty summary does not swallow the Journal heading", digest:find("Journal", 1, true), nil)
+check("Journal content never enters the digest", digest:find("private journal text", 1, true), nil)
+check("the other day's Journal content never enters the digest", digest:find("another diary line", 1, true), nil)
+check("the real summary line is kept", digest:find("a real summary line", 1, true) ~= nil, true)
+
+print("-- goal-grouped tangents")
+-- Grouping same-goal entries across days keeps the daily notes' `### Goal:`
+-- label on the sub-heading instead of stripping it to the bare goal name.
+daily(2026, 11, 23, table.concat({
+  "# 2026-11-23 Monday",
+  "## Tangent Parking Lot",
+  "- loose monday tangent",
+  "### Goal: stay sober",
+  "- monday sober tangent",
+  "## Operations",
+}, "\n"))
+daily(2026, 11, 24, table.concat({
+  "# 2026-11-24 Tuesday",
+  "## Tangent Parking Lot",
+  "### Goal: stay sober",
+  "- tuesday sober tangent",
+  "### Goal: find work",
+  "- tuesday work tangent",
+}, "\n"))
+M.create_weekly_note({ year = 2026, week = 48 })
+local tangents48 = section(read(note_path(2026, 48)), "Tangent Parking Lot")
+check("goal sub-headings keep their Goal: label", tangents48:find("### Goal: stay sober", 1, true) ~= nil, true)
+check("no bare goal heading is emitted", tangents48:find("\n### stay sober\n", 1, true), nil)
+check("same-goal bullets merge under one heading", count_line(tangents48, "### Goal: stay sober"), 1)
+check("both days' goal tangents survive",
+  tangents48:find("monday sober tangent", 1, true) ~= nil and tangents48:find("tuesday sober tangent", 1, true) ~= nil,
+  true)
+check("other goals keep their label too", tangents48:find("### Goal: find work", 1, true) ~= nil, true)
+check("ungrouped tangents stay under their own heading", tangents48:find("### (ungrouped)", 1, true) ~= nil, true)
+
 print("-- window layout")
 -- The weekly note is a snapshot of two live lists, so opening it puts them
 -- beside it: goal-dump.md in a right-hand column with task-and-tangent-dump.md
