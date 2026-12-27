@@ -91,6 +91,12 @@ local function parse_callout_backgrounds(ctx)
   return marks
 end
 
+-- Match the mobile vault highlight (translucent Catppuccin yellow over base);
+-- render-markdown's default links this to the subtle inline-code background.
+local function apply_inline_highlight()
+  vim.api.nvim_set_hl(0, "RenderMarkdownInlineHighlight", { bg = "#71685f", fg = "#cdd6f4" })
+end
+
 return {
   "MeanderingProgrammer/render-markdown.nvim",
   -- dependencies = { 'nvim-treesitter/nvim-treesitter', 'nvim-mini/mini.nvim' },            -- if you use the mini.nvim suite
@@ -205,4 +211,11 @@ return {
       },
     },
   },
+  init = function()
+    apply_inline_highlight()
+    vim.api.nvim_create_autocmd("ColorScheme", {
+      group = vim.api.nvim_create_augroup("RenderMarkdownInlineHighlightOverride", { clear = true }),
+      callback = apply_inline_highlight,
+    })
+  end,
 }
